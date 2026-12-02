@@ -71,7 +71,7 @@ const nextConfig: NextConfig = {
       ...[
         "/paid-media/saved", "/paid-media/:brand/meta", "/paid-media/:brand/meta/:section(ads|creative|messaging|saved|history)",
         "/organic-social/:brand/instagram", "/organic-social/:brand/instagram/:section(posts|engagement)",
-        "/tiktok-shop", "/tiktok-shop/:section(products|shops|creators|videos|trends)",
+        "/tiktok-shop", "/tiktok-shop/:section(products|shops|creators|videos|trends|briefs)",
         "/tiktok-shop/:section(products|shops|creators|videos)/:entity",
         "/my-competitors", "/my-competitors/:section(mix|activity|messaging|remix|history)",
       ].map(source => ({ source, destination: "/live/index.html" })),
