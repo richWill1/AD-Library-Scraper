@@ -814,6 +814,7 @@ async function initAuth(){
 async function authToken(){try{return auth.clerk&&auth.clerk.session?await auth.clerk.session.getToken():null}catch{return null}}
 async function onAuthChange(user){
  const id=user?user.id:"";
+ if(TRACKER){window.mountOrganicContent?.(id,authToken);window.mountBrandCompare?.(id,authToken);}
  if(id===auth.userId)return;
  const wasIn=auth.signedIn;auth.userId=id;auth.signedIn=!!id;account.user=id?{id,email:user.primaryEmailAddress?.emailAddress||""}:null;
  if(id){await pullAccount();applyIntent()}
