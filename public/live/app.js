@@ -507,13 +507,28 @@ function startHTML(){
  else html+=POPULAR_FALLBACK.map((n,i)=>'<div class="bcard skel" style="--i:'+i+'"><span class="brandlogo lg" aria-hidden="true"><b>'+esc(n.split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase())+'</b></span><span><strong>'+esc(n)+'</strong><br><small></small></span></div>').join("");
  return html+'</div></div>';
 }
+// Paid Ads and Organic Instagram: the two views of one brand, directly under
+// the brand header. They are links to each view's own URL, so they work with
+// the address bar, back and forward, new tabs and the shared routing below.
+function renderBrandTabs(){
+ const el=$("brandtabs");if(!el)return;
+ const brand=selectedBrand(),current=area();
+ const show=!TRACKER&&!!brand&&["paid-media","organic-social"].includes(current)&&state.view!=="saved";
+ el.hidden=!show;document.body.classList.toggle("has-brandtabs",show);
+ if(!show)return;
+ const tab=(target,label,detail)=>{return '<a class="brandtab" data-workspace="'+target+'" href="'+esc(workspaces.brandPath(target,brand,target==="paid-media"?paidViews.get(brand.id)||"discover":"organic"))+'"><span>'+label+'</span><small>'+detail+'</small></a>'};
+ const html=tab("paid-media","Paid Ads","Meta ads")+tab("organic-social","Organic Instagram","Posts");
+ if(el.dataset.markup!==html){const focused=el.contains(document.activeElement)?document.activeElement.dataset.workspace:"";el.innerHTML=html;el.dataset.markup=html;if(focused)el.querySelector('[data-workspace="'+focused+'"]')?.focus()}
+ for(const link of el.querySelectorAll("a")){if(link.dataset.workspace===current)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current")}
+}
 function renderViewTabs(){
+ renderBrandTabs();
  const el=$("viewtabs"),panel=$("research-panel");
  const has=!!state.brand&&(state.rows.length>0||/^\d{1,30}$/.test(state.page));
  if(has&&state.view==="organic"){
   const current=workspaces.read().subsection;
   const base=workspaces.brandPath("organic-social",selectedBrand(),"organic");
-  const sections=[["overview","Instagram"],["posts","Posts"],["engagement","Engagement"]];
+  const sections=[["overview","Overview"],["posts","Posts"],["engagement","Engagement"]];
   const links=sections.map(([key,label])=>'<a class="viewtab" data-organic-section href="'+esc(base+(key==="overview"?"":"/"+key))+'"'+(current===key?' aria-current="page"':'')+'>'+label+'</a>').join("");
   if(el.dataset.markup!==links){el.innerHTML=links;el.dataset.markup=links}
   el.hidden=false;el.removeAttribute("role");el.setAttribute("aria-label","Instagram research");document.body.classList.add("has-tabs");

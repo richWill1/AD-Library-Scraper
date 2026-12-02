@@ -50,6 +50,7 @@ TikTok Shop describes separate seller and creator authorisation. Seller scopes c
 | `intelligence_section_view` | `intelligence_area`, `platform`, `subsection`. |
 | `platform_switch` | Section context plus `previous_section`, `destination_section` for Paid and Organic transitions. |
 | `brand_search`, `brand_search_success`, `brand_search_no_results` | Section context plus `search_status` and, for no results, `result_count`. |
+| `brand_tab_view` | `tab` (`paid_ads` or `organic_instagram`) and `brand_id` (the public Facebook Page ID in the brand URL). Sent once per arrival at a brand's Paid Ads or Organic Instagram view: direct landings, tab switches and back/forward count; sections inside a view do not. |
 | `brand_match_confirmed`, `brand_match_failed` | Organic context plus `match_method` and `match_confidence_band` when known. |
 | `competitor_added`, `competitor_comparison_started`, `ad_detail_view`, `organic_post_view` | Section context plus `entity_type`. |
 | `filter_applied`, `feature_unavailable` | Section context and an applicable status or match method. |
@@ -77,3 +78,11 @@ Rollback by reverting the preview implementation commit on the preview branch, o
 - Local Chromium with fixture API responses passed workspace switching, URL and active-state changes, deep links, reload, back and forward, ad history, Instagram feed reuse, TikTok isolation, legacy links, seasonal redirect, sitemap and route measurement. Keyboard focus and viewport width were checked at 320 px and 390 px.
 - Fixture test with a 150 ms first Meta response and a 450 ms second response. Three fresh-browser runs per revision measured from submitting Sharps to the first visible ad card. Baseline was 818, 836 and 2,016 ms. Upgrade was 239, 216 and 220 ms. Median moved from 836 ms to 220 ms. These are fixture timings and do not establish the live 10-second target.
 - The local route sequence issued two paid calls for two pages, one Instagram feed call across its sections, and no repeat calls when revisiting either workspace. Nine page-view events were emitted for nine visited route states, with brand identifiers redacted from analytics payloads. Production-property DebugView remains a pre-release check.
+
+## Paid Ads and Organic Instagram tabs
+
+Every brand page shows two tabs directly under the brand header: **Paid Ads** (`/paid-media/{slug}-{pageId}/meta/ads`, plus `/meta`, `/meta/messaging`, `/meta/history`) and **Organic Instagram** (`/organic-social/{slug}-{pageId}/instagram`, plus `/posts` and `/engagement`). They are links to those URLs, so refresh, deep links, back and forward and new tabs all restore the same brand and view. Organic data is only requested when the Organic Instagram view opens.
+
+Instagram matching keeps the advertiser (Page ID) and the Instagram account separate. Order: the visitor's own choice (stored in this browser, keyed by their account and the Page ID, with the Instagram account ID once known), then `content/organic/instagram-accounts.json` (trusted shared mappings, edited by hand like `content/seasonal/brands.json`), then the official-website link found by advertiser search. Name matches from `/api/instagram-match` are checked to exist and shown as suggestions to confirm, labelled Global or Regional; a regional profile never replaces the global one silently. Business Discovery only looks up exact usernames, so there is no account search; people can type an @handle or paste a profile link.
+
+Connection problems (expired token, missing permission, setup) show visitors a temporary-unavailability message and log `[organic-activity] ACTION NEEDED: …` in the service logs.
