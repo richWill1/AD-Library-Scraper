@@ -878,9 +878,7 @@ function updateReveal(instant=false){
  if(!complete)revealTimer=setTimeout(()=>updateReveal(),5000);
 }
 let barTimer=null;
-let barRun={key:"",start:0,r0:0},gameTimer=0,gameMounted=false;
-function stopGame(){clearTimeout(gameTimer);gameTimer=0;const g=window.AdSnoopDash;if(g)g.stop();$("loadbar")?.classList.remove("game")}
-function mountGame(){if(gameMounted||!window.AdSnoopDash)return;gameMounted=true;window.AdSnoopDash.mount($("loadbarGame"))}
+let barRun={key:"",start:0,r0:0};
 function barEta(ready,total){
  const now=Date.now(),elapsed=(now-barRun.start)/1000,done=ready-barRun.r0,left=total-ready;
  if(left<=0)return "";
@@ -889,43 +887,86 @@ function barEta(ready,total){
  const secs=Math.round(left*per);
  return secs<8?"almost there":secs<60?"about "+Math.max(10,Math.round(secs/5)*5)+"s left":"about "+Math.round(secs/60)+" min left";
 }
+// Facts about the advertiser's ads, filled in as the list and each preview arrive.
+const monthYear=s=>{const d=new Date(s+"T12:00:00Z");return Number.isFinite(d.getTime())?d.toLocaleDateString("en-GB",{month:"short",year:"numeric"}):""};
+const compact=n=>n>=1e6?(n/1e6).toFixed(n>=1e7?0:1).replace(/\.0$/,"")+"M":n>=1e3?Math.round(n/1e3)+"K":String(n);
+function loadFacts(){
+ const rows=state.rows||[];if(!rows.length)return [];
+ const today=new Date().toISOString().slice(0,10);
+ const ended=rows.filter(a=>a.stop&&a.stop<today).length,live=rows.length-ended;
+ const starts=rows.map(a=>a.start).filter(Boolean).sort();
+ const days=rows.map(daysRunning).filter(d=>d!=null);
+ const week=days.filter(d=>d<=7).length,longest=days.length?Math.max(...days):null;
+ const reaches=rows.map(a=>a.reach).filter(n=>typeof n==="number"&&Number.isFinite(n));
+ const counts={static:0,video:0,carousel:0,catalogue:0};let checked=0;
+ for(const a of rows){const f=formatOf(a.id);if(f){counts[f]++;checked++}}
+ const order=["static","video","carousel","catalogue"].filter(k=>counts[k]);
+ const mix=checked?order.map(k=>counts[k]+" "+formatLabel[k].toLowerCase()).join(" · "):"";
+ return [
+  {k:"ads",label:"Ads found",value:rows.length+(state.cursor?"+":""),sub:state.coverage&&state.coverage!=="GB"?"UK and EU":"Running in the UK"},
+  {k:"fmt",label:"Formats so far",value:mix||"Checking…",wait:!mix,sub:checked?"from "+checked+" preview"+(checked===1?"":"s"):"as previews arrive",bar:checked?order.map(k=>'<i class="f-'+k+'" style="flex-grow:'+counts[k]+'" title="'+esc(formatLabel[k]+": "+counts[k])+'"></i>').join(""):""},
+  {k:"status",label:"Status",value:ended?live+" active":"All active",sub:ended?ended+" ended":live+" running now"},
+  {k:"dates",label:"Launched",value:starts.length?(monthYear(starts[0])===monthYear(starts[starts.length-1])?monthYear(starts[0]):monthYear(starts[0])+" – "+monthYear(starts[starts.length-1])):"Not reported",sub:week?week+" new this week":"none new this week"},
+  {k:"long",label:"Longest running",value:longest!=null?longest+" day"+(longest===1?"":"s"):"Not reported",sub:reaches.length?"top UK reach "+compact(Math.max(...reaches)):"UK reach not reported"}
+ ];
+}
+function paintFacts(show){
+ const el=$("loadbarFacts");if(!el)return;
+ if(!show){el.innerHTML="";el.dataset.sig="";return}
+ const facts=loadFacts();
+ const sig=JSON.stringify(facts);if(el.dataset.sig===sig)return;
+ const prev=el.dataset.sig?Object.fromEntries(JSON.parse(el.dataset.sig).map(f=>[f.k,f.value])):{};
+ el.dataset.sig=sig;
+ el.innerHTML=facts.map(f=>'<div class="lp-fact'+(prev[f.k]!=null&&prev[f.k]!==f.value?' fresh':'')+'"><dt>'+esc(f.label)+'</dt><dd'+(f.wait?' class="wait"':'')+' title="'+esc(f.value)+'">'+esc(f.value)+'</dd>'+(f.bar?'<span class="lp-mix" aria-hidden="true">'+f.bar+'</span>':'')+(f.sub?'<small>'+esc(f.sub)+'</small>':'')+'</div>').join("");
+}
 function paintStrip(ids){
- const strip=$("loadbarStrip");if(!strip)return;
- if(!ids){strip.innerHTML="";return}
- const want=ids.slice(0,25);
- if(strip.dataset.ids!==want.join(",")){strip.dataset.ids=want.join(",");strip.innerHTML=want.map(id=>'<span class="lb-slot" data-slot="'+esc(id)+'"></span>').join("")}
- for(const id of want){
-  const slot=strip.querySelector('[data-slot="'+id+'"]');if(!slot||slot.classList.contains("in"))continue;
+ const strip=$("loadbarStrip"),head=$("loadbarShead");if(!strip)return;
+ if(!ids){strip.innerHTML="";strip.dataset.ids="";if(head)head.hidden=true;return}
+ const want=ids.slice(0,25);if(head)head.hidden=!want.length;
+ if(strip.dataset.ids!==want.join(",")){strip.dataset.ids=want.join(",");strip.innerHTML=want.map((id,i)=>'<button type="button" class="lp-thumb" data-action="lpopen" data-id="'+esc(id)+'" data-slot="'+esc(id)+'" aria-label="Ad '+(i+1)+', preview loading"></button>').join("")}
+ want.forEach((id,i)=>{
+  const slot=strip.querySelector('[data-slot="'+id+'"]');if(!slot||slot.classList.contains("in")||slot.classList.contains("fail"))return;
   const m=mediaCache.get(id);
-  if(m&&m.items&&m.items.length){const first=m.items[0],src=safeMedia(first.kind==="video"?(first.poster||""):first.url);slot.classList.add("in");if(first.kind==="video")slot.classList.add("vid");if(src){const im=new Image();im.alt="";im.decoding="async";im.src=src;slot.appendChild(im)}}
-  else if(mediaState.get(id)?.status==="failed")slot.classList.add("fail");
- }
+  if(m&&m.items&&m.items.length){
+   const first=m.items[0],src=safeMedia(first.kind==="video"?(first.poster||""):first.url),f=formatOf(id);
+   slot.classList.add("in");slot.setAttribute("aria-label","Open ad "+(i+1)+(f?", "+formatLabel[f].toLowerCase():""));
+   if(src){const im=new Image();im.alt="";im.decoding="async";im.src=src;slot.appendChild(im)}
+   if(f==="video"||f==="carousel")slot.insertAdjacentHTML("beforeend",'<span class="lp-badge" aria-hidden="true">'+(f==="video"?"▶":"❐")+'</span>');
+  }else if(mediaState.get(id)?.status==="failed"){slot.classList.add("fail");slot.setAttribute("aria-label","Open ad "+(i+1)+", no preview available")}
+ });
+}
+// A quick look at one ad from the loading panel, without waiting for the grid.
+function previewAd(id){
+ const a=findAd(id);if(!a)return;
+ const m=mediaCache.get(id),first=m?.items?.[0],f=formatOf(id),d=daysRunning(a);
+ let media='<div class="lp-pmedia wait">Preview still loading…</div>';
+ if(first){const url=safeMedia(first.url),poster=safeMedia(first.poster||"");media='<div class="lp-pmedia">'+(first.kind==="video"&&url?'<video src="'+esc(url)+'"'+(poster?' poster="'+esc(poster)+'"':'')+' controls muted playsinline preload="metadata"></video>':url?'<img src="'+esc(url)+'" alt="">':'')+'</div>'}
+ else{const im=document.querySelector('#loadbarStrip [data-slot="'+(window.CSS&&CSS.escape?CSS.escape(id):id)+'"] img');if(im&&safeMedia(im.src))media='<div class="lp-pmedia"><img src="'+esc(im.src)+'" alt=""></div>';else if(mediaState.get(id)?.status==="failed")media='<div class="lp-pmedia wait">No preview available</div>'}
+ modal(a.pageName||state.brand||"Ad preview",'<div class="lp-preview">'+media+'<div><h3>'+esc(a.title||"Ad creative")+'</h3><p class="adtext">'+esc(a.copy||"No copy provided by Meta.")+'</p><div class="modal-row"><span>Format</span><strong>'+esc(f?formatLabel[f]:mediaState.get(id)?.status==="failed"?"Not reported":"Checking…")+'</strong></div><div class="modal-row"><span>Running since</span><strong>'+esc(formatDate(a.start))+(d!=null?' ('+d+' day'+(d===1?'':'s')+')':'')+'</strong></div><div class="modal-row"><span>UK reach</span><strong>'+esc(reach(a.reach))+'</strong></div><div class="lp-pacts"><button class="pill sm" data-action="detail" data-id="'+esc(a.id)+'">Full ad details</button><a class="linkbutton" href="'+esc(metaUrl(a.id))+'" target="_blank" rel="noopener noreferrer">View on Meta ↗</a></div></div></div>');
 }
 function setBar(mode,ready=0,total=0,ids=null){
- const bar=$("loadbar");if(!bar)return;mountGame();
+ const bar=$("loadbar");if(!bar)return;
  clearTimeout(barTimer);
- const game=window.AdSnoopDash;
- if(mode==="hide"){bar.hidden=true;paintStrip(null);stopGame();return}
+ if(mode==="hide"){bar.hidden=true;paintStrip(null);paintFacts(false);return}
  bar.hidden=false;bar.classList.toggle("indeterminate",mode==="search");bar.classList.toggle("complete",mode==="done");
  const who=state.brand||state.query||"this advertiser";
- const fill=bar.querySelector(".loadbar-fill"),rider=$("loadbarRider"),hint=$("loadbarHint");
- if(mode==="search"){stopGame();fill.style.width="";rider.style.left="";$("loadbarText").textContent="Loading "+who+"’s ads…";hint.textContent="";$("loadbarAll").hidden=true;paintStrip(null);barRun={key:"",start:0,r0:0};bar.hidden=!!($("as-search-stage")&&!$("as-search-stage").hidden);return}
+ const fill=$("loadbarFill"),hint=$("loadbarHint"),pctEl=$("loadbarPct"),note=$("loadbarNote");
+ if(mode==="search"){fill.style.width="";pctEl.textContent="";$("loadbarText").textContent="Loading "+who+"’s ads…";hint.textContent="";note.textContent="";$("loadbarAll").hidden=true;paintStrip(null);paintFacts(false);barRun={key:"",start:0,r0:0};bar.hidden=!!($("as-search-stage")&&!$("as-search-stage").hidden);return}
  const key=state.page+"|"+total;if(barRun.key!==key)barRun={key,start:Date.now(),r0:ready};
- const pct=total?Math.max(6,Math.round(ready/total*100)):0;
- fill.style.width=pct+"%";rider.style.left="calc("+pct+"% - "+(pct>=100?19:0)+"px)";
- // The story animation only appears when there is a real wait (not for instant loads).
- if(game&&game.supported){game.progress(total?ready/total:0);if(mode==="progress"&&!game.running&&!gameTimer)gameTimer=setTimeout(()=>{gameTimer=0;if(!$("loadbar").hidden&&!$("loadbar").classList.contains("complete")){bar.classList.add("game");game.start()}},900)}
+ const pct=total?Math.round(ready/total*100):0;
+ fill.style.width=Math.max(3,pct)+"%";pctEl.textContent=pct+"%";
  $("loadbarAll").hidden=mode==="done";
- paintStrip(ids);
+ paintFacts(true);paintStrip(ids);
  if(mode==="done"){
   const quick=Date.now()-barRun.start<2500;
-  $("loadbarText").textContent="All "+total+" ads loaded";
-  const gameLine=game&&game.running?game.finish():"";clearTimeout(gameTimer);gameTimer=0;
-  hint.textContent=(gameLine?gameLine+" · ":"")+(quick?"Loaded instantly from the AdSnoop library.":"Saved to the AdSnoop library, so next time they’re instant.");
-  barTimer=setTimeout(()=>{bar.hidden=true;paintStrip(null);stopGame()},game&&game.running?3200:2200);return}
+  $("loadbarText").textContent="All "+total+" of "+who+"’s ads loaded";
+  hint.textContent=quick?"Loaded instantly from the AdSnoop library.":"Saved to the AdSnoop library, so next time they’re instant.";
+  note.textContent="";
+  barTimer=setTimeout(()=>{bar.hidden=true;paintStrip(null);paintFacts(false)},quick?1800:3200);return}
  const eta=barEta(ready,total);
- $("loadbarText").textContent="Loading "+who+"’s ads · "+ready+" of "+total+" ready"+(eta?" · "+eta:"");
- hint.textContent=ready<total&&(Date.now()-barRun.start>2500)?"Ads appear below as their previews arrive. Each one is fetched from Meta once, then saved so it’s instant next time.":"Ads appear below as their previews arrive.";
+ $("loadbarText").textContent="Loading "+who+"’s ads";
+ hint.textContent=ready+" of "+total+" previews ready"+(eta?" · "+eta:"");
+ note.textContent=Date.now()-barRun.start>2500?"Ads appear below as their previews arrive. Each one is fetched from Meta once, then saved so it’s instant next time.":"Ads appear below as their previews arrive.";
 }
 // ---- Pinned competitors, your brand and the comparison view ----
 const PIN_MAX=COMP_MAX;
@@ -2363,6 +2404,7 @@ document.addEventListener("click",e=>{
  b=e.target.closest("[data-action]");if(!b)return;
  const {action,id}=b.dataset;
  if(action==="detail"){researchEvent("ad_detail_view",{entity_type:"ad"});adDetails(id)}
+ if(action==="lpopen"){researchEvent("ad_preview_open",{entity_type:"ad",source:"loading_panel"});previewAd(id);return}
  if(action==="remix"){openRemix({id,page:b.dataset.rpage||"",name:b.dataset.name||""});return}
  if(action==="remixcopy"){copyRemix(b);return}
  if(action==="save"){const a=findAd(id);if(a){const was=state.saved.has(id);if(was)state.saved.delete(id);else state.saved.set(id,a);save();renderCards();toast(was?"Removed from saved ideas":"Saved to your ideas ♥");if(!was)document.querySelectorAll('[data-action="save"][data-id="'+id+'"]').forEach(el=>{el.classList.add("pop");setTimeout(()=>el.classList.remove("pop"),500)});}}
