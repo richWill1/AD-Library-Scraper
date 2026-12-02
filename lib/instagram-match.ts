@@ -37,21 +37,38 @@ export function scopeOf(handle: string, base: string): Scope {
 
 // Usernames worth checking for a brand name. Name matches are only ever
 // offered as suggestions for a person to confirm.
-export function candidateHandles(name: string, host = '') {
+// Usernames worth checking when nothing confirms a brand's account. Each one
+// is only offered if it exists, and only ever as an option to confirm.
+const GENERIC = new Set(['store', 'shop', 'company', 'brand', 'business', 'service', 'services', 'website', 'retail', 'retailer', 'and', 'the', 'other']);
+export function candidateHandles(name: string, host = '', category = '') {
   const {base} = splitBrand(name);
   const out: string[] = [];
-  const add = (handle: string) => { if (handle && handle.length <= 30 && !/^\d+$/.test(handle) && !out.includes(handle)) out.push(handle); };
-  if (base && base.length <= 27) add(base);
+  const add = (handle: string) => {
+    const value = handle.toLowerCase().replace(/^[._]+|[._]+$/g, '');
+    if (value && value.length <= 30 && /^[a-z0-9._]+$/.test(value) && !/^\d+$/.test(value) && !out.includes(value)) out.push(value);
+  };
   // "John Lewis & Partners" -> johnlewis
   const leadWords = stripDomain(name).split(/\s+&\s+/)[0].trim();
-  const lead = brandKey(leadWords);
-  if (name.includes('&') && leadWords.split(/\s+/).length >= 2 && lead !== base) add(lead);
-  // The website's own name: hammonds-uk.com -> hammondsuk, ao.com -> aocom
-  const label = host.split('.')[0]?.toLowerCase().replace(/[^a-z0-9]/g, '') || '';
-  if (label.length >= 2 && label !== base) add(label);
-  if (label && /\.com$/.test(host) && label.length <= 4) add(label + 'com');
-  if (base && base.length <= 27) add(base + 'uk');
-  return out.slice(0, 5);
+  const lead = name.includes('&') && leadWords.split(/\s+/).length >= 2 ? brandKey(leadWords) : '';
+  const stems = [base, lead].filter((stem, index, all) => stem && stem.length <= 26 && all.indexOf(stem) === index);
+  // The website's own name: hammonds-uk.com -> hammonds_uk, hammondsuk; ao.com -> aocom
+  const label = host.split('.')[0]?.toLowerCase() || '';
+  // Most likely first: the plain names, the website's name, then UK forms.
+  for (const stem of stems) add(stem);
+  if (label.length >= 2) {
+    add(label.replace(/-/g, '_')); add(label.replace(/-/g, ''));
+    if (/\.com$/.test(host) && label.length <= 4) add(label + 'com');
+  }
+  for (const stem of stems) { add(stem + '_uk'); add(stem + 'uk'); }
+  // Multi-word names also appear with separators: "Neville Johnson" -> neville_johnson
+  const words = stripDomain(name).toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').split(/[^a-z0-9]+/).filter(Boolean);
+  if (words.length >= 2 && words.length <= 4) add(words.join('_'));
+  // Brand plus what it sells: "Furniture store" -> hammondsfurniture
+  const kind = category.toLowerCase().split(/[^a-z]+/).find(word => word.length >= 4 && !GENERIC.has(word));
+  if (kind && base && base.length + kind.length <= 29) { add(base + kind); add(base + '_' + kind); }
+  for (const stem of stems) { add(stem + 'official'); add(stem + '_official'); add(stem + '.uk'); add('the' + stem); }
+  if (words.length >= 2 && words.length <= 4) add(words.join('.'));
+  return out.slice(0, 16);
 }
 
 // Registrable host for comparing an Instagram profile's website with the advertiser's.
