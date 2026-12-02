@@ -3,7 +3,7 @@ import mappings from '@/content/organic/instagram-accounts.json';
 import { directoryPage } from '@/lib/advertiser-directory';
 import { websiteInstagram } from '@/lib/advertiser-discovery';
 import { LookupError, handlePattern, instagramProfile } from '@/lib/instagram-discovery';
-import { candidateHandles, scopeOf, splitBrand } from '@/lib/instagram-match';
+import { candidateHandles, scopeOf, siteKey, splitBrand } from '@/lib/instagram-match';
 
 type Mapping = {handle: string; igId?: string; evidence?: string};
 const sites = new Map<string, {handle?: string; expires: number}>();
@@ -44,21 +44,33 @@ export async function GET(request: Request) {
     }
   }
 
-  const checks = new Set(candidateHandles(name));
+  const checks = new Set(candidateHandles(name, host));
   // A regional confirmed account never hides the global one: offer it too.
   if (confirmed && scopeOf(confirmed.handle, base).scope === 'regional') checks.add(base);
   if (confirmed) checks.delete(confirmed.handle);
   let connection = '';
-  const suggestions = (await Promise.all([...checks].slice(0, 4).map(async handle => {
+  const brandSite = siteKey(host);
+  let suggestions = (await Promise.all([...checks].slice(0, 5).map(async handle => {
     try {
       const profile = await instagramProfile(handle);
       return {handle: profile.username.toLowerCase(), igId: profile.id, name: profile.name, followers: profile.followers_count,
-        picture: profile.profile_picture_url, ...scopeOf(profile.username, base)};
+        picture: profile.profile_picture_url, linksSite: !!brandSite && siteKey(profile.website) === brandSite, ...scopeOf(profile.username, base)};
     } catch (error) {
       if (error instanceof LookupError && error.reason !== 'unsupported') connection ||= error.reason;
       return null;
     }
-  }))).filter(Boolean);
+  }))).filter(item => item !== null);
+  // An Instagram profile whose own website link is the advertiser's website is
+  // a verified connection. Only a global profile is confirmed this way; a
+  // regional one stays a labelled suggestion.
+  if (!confirmed) {
+    const linked = suggestions.filter(item => item.linksSite && item.scope !== 'regional');
+    if (linked.length === 1) {
+      const [item] = linked;
+      confirmed = {handle: item.handle, igId: item.igId, evidence: '@' + item.handle + '’s Instagram profile links to ' + brandSite, source: 'instagram'};
+      suggestions = suggestions.filter(other => other !== item);
+    }
+  }
   return NextResponse.json({
     page, confirmed: confirmed && {...confirmed, ...scopeOf(confirmed.handle, base)}, suggestions,
     ...(connection && {connection}),

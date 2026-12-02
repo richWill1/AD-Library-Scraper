@@ -374,7 +374,7 @@
       line.append(external('@' + active.handle + ' ↗', profileUrl(active.handle), 'oa-handle'));
       const scope = scopeLabel(active);
       if (active.scope === 'regional') line.append(node('span', scope, 'oa-tag oa-tag-region'));
-      const source = {user: 'Chosen by you', curated: 'Confirmed match', website: 'Linked from the brand’s website', suggestion: 'Suggested match'}[active.source] || '';
+      const source = {user: 'Chosen by you', curated: 'Confirmed match', website: 'Linked from the brand’s website', instagram: 'Profile links to the brand’s website', suggestion: 'Suggested match'}[active.source] || '';
       if (source) line.append(node('span', source, 'oa-tag' + (active.source === 'user' ? ' oa-tag-user' : '')));
       text.append(line);
       if (profile) text.append(node('small', (profile.name || profile.username) + ' · ' + number(profile.followers_count) + ' followers · ' + number(profile.media_count) + ' posts'));

@@ -1,11 +1,32 @@
 {
   "_about": "Confirmed Meta advertiser to Instagram account mappings, shared with every visitor. Keyed by Facebook Page ID (pages) or official website host (hosts). Add an entry only when the brand's own website, Facebook Page or Instagram profile links the two. igId is the stable Instagram account ID returned by Business Discovery.",
   "pages": {
-    "107666748486424": {"handle": "careco_mobility", "igId": "17841402012717947", "evidence": "careco.co.uk links to @careco_mobility"},
-    "15087023444": {"handle": "nike", "igId": "17841400602400210", "evidence": "nike.com links to @nike"}
+    "107666748486424": {
+      "handle": "careco_mobility",
+      "igId": "17841402012717947",
+      "evidence": "careco.co.uk links to @careco_mobility"
+    },
+    "15087023444": {
+      "handle": "nike",
+      "igId": "17841400602400210",
+      "evidence": "nike.com links to @nike"
+    },
+    "129669023798560": {
+      "handle": "gymshark",
+      "igId": "17841400457476108",
+      "evidence": "gymshark.com links to @gymshark"
+    }
   },
   "hosts": {
-    "careco.co.uk": {"handle": "careco_mobility", "igId": "17841402012717947", "evidence": "careco.co.uk links to @careco_mobility"},
-    "gymshark.com": {"handle": "gymshark", "igId": "17841400457476108", "evidence": "gymshark.com links to @gymshark"}
+    "careco.co.uk": {
+      "handle": "careco_mobility",
+      "igId": "17841402012717947",
+      "evidence": "careco.co.uk links to @careco_mobility"
+    },
+    "gymshark.com": {
+      "handle": "gymshark",
+      "igId": "17841400457476108",
+      "evidence": "gymshark.com links to @gymshark"
+    }
   }
 }
