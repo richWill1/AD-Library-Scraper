@@ -23,11 +23,11 @@
 <h2>Who we are</h2>
 <p>AdSnoop is a competitor advertising research service. It shows public advertising records from Meta’s Ad Library so a visitor can study creative ideas. The controller of personal data processed through the site is AdSnoop. Write to <a href="mailto:hello@adsnoop.co.uk">hello@adsnoop.co.uk</a> for privacy requests, including access and deletion. If you are in the UK, you can also complain to the Information Commissioner’s Office at <a href="https://ico.org.uk/make-a-complaint/">ico.org.uk/make-a-complaint</a>.</p>
 
-<h2>Accounts and connected organic content</h2>
-<p>Public research is available without sign-in. Optional AdSnoop accounts use Clerk for sign-in and to sync tracked brands and competitors.</p>
+<h2>What we do not collect</h2>
+<p>Visitors do not create an account. The site has no sign-up form, no payment checkout, and no mailing list. We do not ask for your name, email address or Facebook login to use research. Notes, saved ads and pins stay in your browser. They are not uploaded to an AdSnoop account, because there is not one.</p>
 
 <h2>Information stored on your device</h2>
-<p>The site keeps research and preferences in your browser’s local storage. When you sign in, your tracked brands and competitors also sync to your account.</p>
+<p>There are no accounts on AdSnoop, so the site keeps a few things in your own browser instead (its “local storage”). This stays on your device. We don’t receive it, and it isn’t shared with anyone.</p>
 <ul>
 <li><strong>Your research:</strong> ads you save, competitors you pin, the brand you mark as your own, and advertisers you’ve looked at recently.</li>
 <li><strong>Faster loading:</strong> temporary links to ad images and videos, and which ads you’ve already seen so the site can point out what’s new. These expire on their own.</li>
@@ -50,8 +50,7 @@
 <p>If you search for a website, the server may fetch that public site and read its published name and Facebook Page link, so it can suggest the matching Page. It does not store the page’s HTML. It may keep the Page id, name, public handle and category in the advertiser directory described below.</p>
 
 <h2>Meta Platform Data</h2>
-<p>If you choose Connect Meta under My competitors → Organic content, Meta asks which Pages AdSnoop may read. AdSnoop requests pages_show_list, pages_read_engagement and instagram_basic to display your authorised Pages, their published posts and linked Instagram professional media. Your browser loads available preview images from Meta. We fetch captions, dates, post links and available engagement counts when you open the feed. Post data is not saved in our database. We store your encrypted connection token against your AdSnoop account ID until you disconnect. A temporary login cookie expires after ten minutes. Choose Disconnect in Organic content to delete the stored credential.</p>
-<p>AdSnoop uses Meta Platform Data to run this research service. For public ad research, the data comes from Meta’s public Ad Library and from public Page metadata. It is retrieved with the service’s own app token, server-side. Searching the site does not connect your Facebook or Instagram account.</p>
+<p>AdSnoop uses Meta Platform Data to run this research service. The data comes from Meta’s public Ad Library and from public Page metadata. It is retrieved with the service’s own app token, server-side. Searching the site does not connect your Facebook or Instagram account.</p>
 <p>From the Ad Library (Graph API ads archive) we request public ad records for ads reached in the United Kingdom, or in the UK and the EU countries the coverage control lists. The fields we ask for are the ad id, Page id, Page name, ad text, link title, link caption where a lookup needs it, delivery start and stop, publisher platforms, impression range, total reach by location, target locations, target ages, and media type when classifying video or image. Health checks request a single ad id and no ad copy. We show UK reach as Meta’s figure. We do not calculate spend, conversions or a verified performance score. Labels such as funnel stage and messaging theme are our own text estimates, produced by fixed rules, not by training a model on Platform Data.</p>
 <p>Page Public Metadata is used only to identify the Facebook Page whose public ads you asked to see. Resolving a Page handle requests the Page id, name and category. Page search requests id, name, link, category and location. The directory we keep stores Page id, name, an optional public handle, an optional category, up to 100 public ad ids and a last-seen time. Link and location from Page search are not written into that directory. Page profile pictures are loaded in your browser from Meta’s graph picture address. We do not use Page metadata to contact Page admins, to message people, or to build an advertising audience.</p>
 <p>We do not sell Meta Platform Data. We do not license it to data brokers, and we do not share it for other companies to advertise to people. We do not use it to target ads, to inform an advertising profile about you, or to make decisions about housing, employment, credit, insurance or similar eligibility. We use it to search, display and store the public advertising and Page records this service shows, including creative files needed for those previews.</p>
@@ -60,11 +59,11 @@
 <p>An owner-only reconnect flow exists for the operator of this website. It is not a visitor login. When it runs, Facebook Login is requested with the public_profile permission only, the account is checked against the single configured owner, and an encrypted access token for the service is stored. The application database does not store that person’s name, email address or friend list. Failed attempts keep the previous token. Short-lived login-state hashes expire after about ten minutes. A separate row stores the latest connection-check status, such as whether the token still works. That database is used only when a private database connection is configured. Visitors do not have rows in it.</p>
 
 <h2>Who processes data for us</h2>
-<p>Clerk handles account sign-in and stores tracked brands and competitors. We also use the following providers.</p>
+<p>We use these providers to run the site. We do not send them a visitor account, because we do not have one.</p>
 <ul>
-<li><strong>Render</strong> hosts the website and the media collector. When a private database is in use, Render Postgres also holds encrypted service and organic connection tokens. Render may keep its own access and application logs, which can include an IP address and a request URL.</li>
+<li><strong>Render</strong> hosts the website and the media collector. When a private database is in use, Render Postgres also holds the encrypted service token. Render may keep its own access and application logs, which can include an IP address and a request URL.</li>
 <li><strong>Cloudflare R2</strong> stores creative files and the advertiser directory when that storage is configured, and serves the public media files.</li>
-<li><strong>Meta Platforms</strong> provides the Ad Library, Page metadata and graph picture responses, and Facebook Login for the owner reconnect and optional organic connections. Meta is the source of that Platform Data. Meta’s own terms apply to the Ad Library.</li>
+<li><strong>Meta Platforms</strong> provides the Ad Library, Page metadata and graph picture responses, and Facebook Login for the owner reconnect. Meta is the source of that Platform Data. Meta’s own terms apply to the Ad Library.</li>
 <li><strong>Google</strong> receives analytics data only if you allow analytics on adsnoop.co.uk, through the tag described above.</li>
 </ul>
 <p>The Meta updates page is built on our server from public RSS feeds (Meta Newsroom, Meta for Developers, Jon Loomer and Social Media Today). Those requests are made by our server. They do not include your searches or your analytics choice.</p>
@@ -90,7 +89,7 @@
 
 <h2>Your rights</h2>
 <p>If UK GDPR applies, you can ask us to give you a copy of your personal data, correct it, delete it, restrict it, or give it to you in a portable form where the right applies. You can object to processing based on legitimate interests. You can withdraw analytics consent as described above. We will respond within one month, or tell you if a complicated request needs up to two further months. We do not charge a fee unless a request is manifestly unfounded or excessive.</p>
-<p>Most of what a visitor can delete is on the visitor’s own device. If your request concerns a signed-in account, include the email you used for sign-in. If you email us, tell us what you want deleted and, if you are writing about a Page or an ad, include the Page id or ad id. We may need to ask for enough detail to find the data. We can refuse a request where the law allows it, and we will explain why.</p>
+<p>Most of what a visitor can delete is on the visitor’s own device. We do not hold a named account to open. If you email us, tell us what you want deleted and, if you are writing about a Page or an ad, include the Page id or ad id. We may need to ask for enough detail to find the data. We can refuse a request where the law allows it, and we will explain why.</p>
 
 <h2 id="deletion">Data deletion instructions</h2>
 <p>Use these steps to ask us to delete data. The same instructions are published at <a href="/data-deletion">adsnoop.co.uk/data-deletion</a>.</p>

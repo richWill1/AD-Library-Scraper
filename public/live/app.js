@@ -154,7 +154,7 @@ function canonicalName(value){
 }
 function directAdvertiser(query){
  const q=String(query||"").trim();
- if(/^\d{1,30}$/.test(q))return {id:q,name:"Facebook Page "+q};
+ // Resolve numeric IDs on the server too, preserving any saved Page name.
  const v=canonicalName(q);
  return knownPages.find(p=>p.aliases.some(a=>canonicalName(a)===v)||canonicalName(p.name)===v)||null;
 }
@@ -194,7 +194,7 @@ async function resolveByName(q){
  feedback("");
  let d=null,ok=false;
  try{
-  const r=await fetch("/api/advertisers?"+new URLSearchParams({q}),{cache:"no-store",signal:AbortSignal.any([discoveryController.signal,AbortSignal.timeout(25000)])});
+  const r=await fetch("/api/advertisers?"+new URLSearchParams({q}),{cache:"no-store",signal:AbortSignal.any([discoveryController.signal,AbortSignal.timeout(45000)])});
   ok=r.ok;try{d=await r.json()}catch{d=null}
   if(r.status===429)d=Object.assign(d||{},{code:"RATE_LIMITED",status:"lookup_failed"});
  }catch{d=null}
@@ -305,10 +305,10 @@ function identityLinks(){
  const id=state.page;if(!/^\d{1,30}$/.test(id||""))return "";
  const handle=state.identity&&state.identity.handle&&!/-\d{8,}$/.test(state.identity.handle)?state.identity.handle:"";
  const pageUrl="https://www.facebook.com/"+encodeURIComponent(handle||id);
- const lib="https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=GB&view_all_page_id="+encodeURIComponent(id);
+ const lib="https://www.facebook.com/ads/library/?active_status=all&ad_type=all&country="+(state.coverage==="GB"?"GB":"ALL")+"&view_all_page_id="+encodeURIComponent(id);
  let site="";if(state.identity&&state.identity.website){try{const h=new URL(state.identity.website).hostname.replace(/^www\./,"");site=' · <a href="'+esc(state.identity.website)+'" target="_blank" rel="noopener noreferrer">'+esc(h)+'</a>'}catch{}}
  const cat=state.identity&&state.identity.category?' · '+esc(state.identity.category):"";
- return '<span style="display:block;margin-top:6px;font-size:13px;font-weight:500"><a href="'+esc(pageUrl)+'" target="_blank" rel="noopener noreferrer">Facebook Page</a> · Page ID '+esc(id)+' · <a href="'+esc(lib)+'" target="_blank" rel="noopener noreferrer">Page Ad Library</a>'+site+cat+'</span>';
+ return '<span style="display:block;margin-top:6px;font-size:13px;font-weight:500"><a href="'+esc(pageUrl)+'" target="_blank" rel="noopener noreferrer">Facebook Page</a> · Page ID '+esc(id)+' · <a href="'+esc(lib)+'" target="_blank" rel="noopener noreferrer">All available ads on Meta</a>'+site+cat+'</span>';
 }
 function showHeader(){
  {const title=state.view==="organic"?state.brand+" — Instagram":state.view==="history"?state.brand+" — Ad history":state.view==="intel"?state.brand+" — Intelligence":state.view==="saved"?"Your saved ideas.":state.view==="insights"?(state.brand?state.brand+" — Messaging":"Messaging map."):state.view==="tracker"?(!(auth.enabled&&!auth.signedIn)&&!auth.checking&&activeBrand()&&!trk.mode&&activeBrand().competitors.length?activeBrand().name+" vs competitors.":"My competitors."):state.view==="compare"?"You vs your competitors.":(state.brand?(state.rows.length||state.loading?state.brand+" — Active ads":state.brand+" — No active UK ads"):area()==="organic-social"?"Find a brand on Instagram.":"The creative library.");
@@ -490,7 +490,7 @@ function pickHTML(){
   return '<button class="bcard" style="--i:'+i+'" data-page="'+esc(a.id)+'" data-name="'+esc(a.name)+'">'+body+'</button>';
  }).join("");
  const related=p.kind==="category"&&p.related&&p.related.length?'<div class="pick-related"><span>Narrow it down:</span>'+p.related.map(r=>'<button type="button" class="chip-q" data-query="'+esc(r)+'">'+esc(r)+'</button>').join("")+'</div>':"";
- return '<div class="start pick"><h3>'+esc(head)+'</h3><p class="pick-sub">'+esc(sub)+'</p>'+related+(cards?'<div class="start-grid">'+cards+'</div>':'')+'</div>';
+ return '<div class="start pick"><h3>'+esc(head)+'</h3><p class="pick-sub">'+esc(sub)+'</p>'+(["missing","failed"].includes(p.kind)?'<p>Already know the Page? Paste its Facebook Page or Ad Library link into the search above.</p>':'')+related+(cards?'<div class="start-grid">'+cards+'</div>':'')+'</div>';
 }
 function brandCard(b,i,extra){return '<button class="bcard" style="--i:'+i+'" data-page="'+esc(b.id)+'" data-name="'+esc(b.name)+'">'+logoHTML(b.id,b.name,"lg")+'<span><strong>'+esc(b.name)+'</strong><br><small'+(extra?' class="live"':'')+'>'+esc(extra||"Followed brand")+'</small></span><span class="go">Explore ads →</span></button>'}
 function startHTML(){
@@ -574,7 +574,7 @@ function renderCards(){
   if(brandLookups.get(state.page)==="loading"){
    organicPanel.dataset.brand="";organicPanel.innerHTML='<p role="status">Checking for a linked Instagram account…</p>';return;
   }
-  window.renderOrganicActivity(organicPanel,state.brand,state.page,state.identity?.website,state.identity?.instagramHandle,workspaces.read().subsection);return}
+  window.renderOrganicActivity(organicPanel,state.brand,state.page,state.identity?.website,state.identity?.instagramHandle,workspaces.read().subsection,auth.userId);return}
  if(intel&&state.rows.length){setBar("hide");renderPinbar();return}
  const all=state.view==="discover"||state.view==="saved"?shownRows():[],rows=all.slice(0,state.limit),hidden=all.length-rows.length;
  if(state.view==="insights"&&state.rows.length){setBar("hide");$("cards").innerHTML='<div style="grid-column:1/-1">'+messagingView()+'</div>';hydrateThumbs();$("pager").innerHTML="";$("toolbar").style.display="none";renderPinbar();return}
@@ -638,7 +638,7 @@ async function collectPageAds(q,page,signal,rows,cursor){
  const seen=new Set(rows.map(a=>a.id));let all=[...rows];
  while(cursor&&all.length<FULL_SET_CAP){
   const t=$("loadbarText");if(t)t.textContent="Gathering all of "+(state.brand||q)+"’s active ads · "+all.length+" found…";
-  const params=new URLSearchParams({q:q||page,coverage:state.coverage,page,after:cursor});
+  const params=new URLSearchParams({q:page||q,coverage:state.coverage,page,after:cursor});
   const data=await request("/api/ads?"+params,"GET",null,signal);
   for(const a of Array.isArray(data.ads)?data.ads:[])if(!seen.has(a.id)){seen.add(a.id);all.push(a)}
   cursor=data.nextCursor||null;
@@ -656,7 +656,7 @@ async function runSearch(query,page="",after="",moreBrands=false,appendAds=false
  }
  feedback(moreBrands?"Looking for more advertiser pages…":"");
  if(page)state.pick=null;
- const params=new URLSearchParams({q:q||page,coverage:state.coverage});
+ const params=new URLSearchParams({q:page||q,coverage:state.coverage});
  if(page)params.set("page",page);
  if(after)params.set("after",after);
  try{
@@ -969,14 +969,14 @@ async function initAuth(){
 async function authToken(){try{return auth.clerk&&auth.clerk.session?await auth.clerk.session.getToken():null}catch{return null}}
 async function onAuthChange(user){
  const id=user?user.id:"";
- if(id===auth.userId)return;
- const wasIn=auth.signedIn;auth.userId=id;auth.signedIn=!!id;account.user=id?{id,email:user.primaryEmailAddress?.emailAddress||""}:null;
  // Paid & organic comparison and Organic content panels are hidden until they are designed properly.
  const SHOW_RAW_PANELS=false;
  if(TRACKER&&SHOW_RAW_PANELS){window.mountOrganicContent?.(id,authToken);window.mountBrandCompare?.(id,authToken);}
+ if(id===auth.userId)return;
+ const wasIn=auth.signedIn;auth.userId=id;auth.signedIn=!!id;account.user=id?{id,email:user.primaryEmailAddress?.emailAddress||""}:null;
  if(id){await pullAccount();applyIntent()}
  else if(wasIn){prefStore.write(TRACK_KEY,null);cmp.data.clear()} // signed out: don't leave brands on a shared device
- renderAccountUI();renderPinbar();if(TRACKER||state.view==="discover")renderCards();
+ renderAccountUI();renderPinbar();if(TRACKER||state.view==="discover"||state.view==="organic")renderCards();
 }
 async function pullAccount(){
  auth.pulling=true;
@@ -1378,10 +1378,10 @@ function cmpStatusChip(c){
 }
 function brandStrip(cols){
  const ready=cols.filter(c=>c.b),rank=[...ready].sort((x,y)=>y.b.total-x.b.total);
- return '<p class="cb-help">Your selected brands. Use Change to swap a selection; View ads opens a separate tab.</p><div class="cb-strip" role="list">'+cols.map(c=>{
+ return '<p class="cb-help">Your selected brands. Use Change to swap a selection. Browse current and past ads for each brand.</p><div class="cb-strip" role="list">'+cols.map(c=>{
   const r=c.b?rank.indexOf(c)+1:0;
   const change='<button type="button" data-tk="'+(c.mine?'changebrand':'changecomp')+'" data-id="'+esc(c.id)+'" aria-label="'+esc(c.mine?'Change my brand':'Change competitor '+c.name)+'">'+(c.mine?'Change my brand':'Change competitor')+'</button>';
-  return '<div class="cb'+(c.mine?' me':'')+'" role="listitem"><div class="cb-name">'+logoHTML(c.id,c.name,"")+'<span><b>'+esc(c.name)+'</b><small>'+(c.mine?'Your brand':'Competitor')+'</small></span></div><div class="cb-foot">'+cmpStatusChip(c)+(r?'<span class="cb-rank" title="Rank by active ads">#'+r+'</span>':'')+'</div><div class="cb-actions">'+change+(!c.mine?'<button type="button" class="cb-remove" data-tk="rm" data-id="'+esc(c.id)+'" aria-label="Remove '+esc(c.name)+' from competitors">Remove</button>':'')+'</div><a class="cb-view" href="/?'+new URLSearchParams({page:c.id,name:c.name}).toString()+'" target="_blank" rel="noopener noreferrer" aria-label="View ads for '+esc(c.name)+' in a new tab">View ads ↗</a></div>';
+  return '<div class="cb'+(c.mine?' me':'')+'" role="listitem"><div class="cb-name">'+logoHTML(c.id,c.name,"")+'<span><b>'+esc(c.name)+'</b><small>'+(c.mine?'Your brand':'Competitor')+'</small></span></div><div class="cb-foot">'+cmpStatusChip(c)+(r?'<span class="cb-rank" title="Rank by active ads">#'+r+'</span>':'')+'</div><div class="cb-actions">'+change+(!c.mine?'<button type="button" class="cb-remove" data-tk="rm" data-id="'+esc(c.id)+'" aria-label="Remove '+esc(c.name)+' from competitors">Remove</button>':'')+'</div><button type="button" class="cb-view" data-history-page="'+esc(c.id)+'">Current & past ads</button><a class="cb-view" href="/?'+new URLSearchParams({page:c.id,name:c.name}).toString()+'" target="_blank" rel="noopener noreferrer" aria-label="View ads for '+esc(c.name)+' in a new tab">Active ads ↗</a></div>';
  }).join("")+(cols.filter(c=>!c.mine).length<COMP_MAX?'<button type="button" class="cb-add" data-tk="addcomp"><span aria-hidden="true">+</span><b>Add competitor</b><small>Choose who to track</small></button>':'')+'</div>';
 }
 function tabsHTML(){
@@ -1508,7 +1508,7 @@ function activityHTML(cols){
  const ageCols=[["a","≤7 days","#0071e3"],["b","8–29 days","#5ea8ff"],["c","30–89 days","#a8cfff"],["d","90+ days","#d5e6fb"]];
  const ages='<div class="bm"><div class="bm-h"><h4>Recently launched vs long-running</h4><small>Active ads by age</small></div><div class="mx-legend static">'+ageCols.map(a=>'<span><i style="background:'+a[2]+'"></i>'+a[1]+'</span>').join("")+'</div><div class="mx-bars">'+ready.map(c=>{const b=c.b,t=Math.max(1,b.age.a+b.age.b+b.age.c+b.age.d);return '<div class="mx-row'+(c.mine?' me':'')+'"><span class="mx-n">'+esc(c.name)+'</span><span class="mx-bar">'+ageCols.map(a=>{const n=b.age[a[0]];if(!n)return "";const w=n/t*100;return '<span class="mx-seg" style="--w:'+w.toFixed(2)+'%;background:'+a[2]+'" title="'+esc(c.name+" · "+a[1]+": "+n+" ads ("+Math.round(w)+"%)")+'">'+(w>=9?'<em class="dk">'+Math.round(w)+'%</em>':'')+'</span>'}).join("")+'</span></div>'}).join("")+'</div></div>';
  const changes=ready.map(c=>{const ch=c.b.change;return '<div class="ob-row'+(c.mine?' me':'')+'"><span>'+esc(c.name)+'</span>'+(ch?'<span><b class="up">+'+ch.added+'</b> newly observed · <b class="down">−'+ch.gone+'</b> no longer active <small>since '+new Date(ch.since).toLocaleDateString("en-GB",{day:"numeric",month:"short"})+'</small></span>':'<span class="intel-sub">Tracking from today</span>')+'</div>'}).join("");
- return '<div class="bm"><div class="bm-h"><h4>Creative momentum</h4><small>When currently active ads launched (Meta delivery start dates)</small></div><div class="ac">'+head+rows+'</div><p class="bm-f">These count launches of ads that are still running today. AdSnoop can’t see ads that launched and already stopped, so this isn’t a creative refresh rate.</p></div>'+ages+'<div class="bm"><div class="bm-h"><h4>Observed changes</h4><small>Ad IDs seen in this browser between complete checks at least a day apart</small></div><div class="ob">'+changes+'</div><p class="bm-f">“Newly observed” means active now but not at your last check; it may have launched earlier. History is kept on this device for now.</p></div>';
+ return '<div class="bm"><div class="bm-h"><h4>Creative momentum</h4><small>When currently active ads launched (Meta delivery start dates)</small></div><div class="ac">'+head+rows+'</div><p class="bm-f">These count launches of ads that are still running today. Stopped ads are excluded from this comparison; browse Current & past ads to inspect available history. This isn’t a creative refresh rate.</p></div>'+ages+'<div class="bm"><div class="bm-h"><h4>Observed changes</h4><small>Ad IDs seen in this browser between complete checks at least a day apart</small></div><div class="ob">'+changes+'</div><p class="bm-f">“Newly observed” means active now but not at your last check; it may have launched earlier. History is kept on this device for now.</p></div>';
 }
 function messagingCmpHTML(cols){
  const ready=cols.filter(c=>c.b);if(!ready.length)return '<div class="op-empty"><span class="cmp-wait"></span> Collecting ads…</div>';
@@ -1567,10 +1567,10 @@ function adHistoryHTML(cols){
   const label=adHistory.status==='ACTIVE'?'Active':adHistory.status==='INACTIVE'?'Inactive':a.stop&&Date.parse(a.stop)<Date.now()?'Ended':'Status not reported';
   return '<article class="history-card">'+thumbHTML(a.id,'history-thumb',false)+'<div><span class="tag">'+esc(label)+'</span><h4>'+esc(a.title||'Ad creative')+'</h4><p class="history-copy">'+esc(a.copy||'No copy provided by Meta.')+'</p><p class="intel-sub">Started: '+esc(formatDate(a.start))+(a.stop?' · Ended: '+esc(formatDate(a.stop)):'')+'</p><a class="linkbutton" href="'+esc(metaUrl(a.id))+'" target="_blank" rel="noopener noreferrer">View full ad on Meta ↗</a></div></article>';
  }).join('');
- const empty=!adHistory.loading&&!adHistory.error&&!adHistory.rows.length?'<p role="status">No '+(adHistory.status==='ALL'?'available':adHistory.status.toLowerCase())+' ads returned for '+esc(selected.name)+'. Availability depends on Meta’s archive coverage.</p>':'';
+ const empty=!adHistory.loading&&!adHistory.error&&!adHistory.rows.length?'<p role="status">No '+(adHistory.status==='ALL'?'available':adHistory.status.toLowerCase())+' ads returned for '+esc(selected.name)+'. This does not mean the brand has never advertised.</p>':'';
  const error=adHistory.error?'<p role="alert">'+esc(adHistory.error)+' <button class="linkbutton" data-history-action="'+(adHistory.rows.length?'more':'refresh')+'">Retry</button></p>':'';
  const more=adHistory.rows.length>adHistory.limit||adHistory.cursor?'<button class="ghost" data-history-action="more"'+(adHistory.loading?' disabled':'')+'>Show more ads</button>':'';
- return '<section class="ad-history"><h3>Current and past ads</h3><p class="intel-sub">Browse ads Meta makes available for this advertiser. Past ads may be incomplete or unavailable. </p>'+controls+error+empty+'<div class="history-grid">'+cards+'</div>'+(adHistory.loading?'<p role="status">Loading ads…</p>':'')+more+'</section>';
+ return '<section class="ad-history"><h3>Current and past ads</h3><p class="intel-sub">Browse ads Meta makes available for this advertiser. Past ads may be incomplete or unavailable. Comparison figures continue to use active ads only.</p>'+controls+error+empty+'<div class="history-grid">'+cards+'</div>'+(adHistory.loading?'<p role="status">Loading ads…</p>':'')+more+'</section>';
 }
 document.addEventListener('change',e=>{
  if(e.target.id!=='historyBrand')return;
@@ -2180,13 +2180,31 @@ function nameScore(term,name){
 }
 // Advertisers you have searched and well-known UK brands outrank arbitrary pages.
 const sourceRank={history:4,known:3,popular:3,meta:1};
+function closeBrandSpelling(a,b){
+ if(a.length<4||Math.abs(a.length-b.length)>1)return false;
+ if(a.length===b.length){
+  const differences=[];
+  for(let i=0;i<a.length;i++)if(a[i]!==b[i])differences.push(i);
+  if(differences.length===1)return true;
+  const [first,second]=differences;
+  return differences.length===2&&second===first+1&&a[first]===b[second]&&a[second]===b[first];
+ }
+ const [shorter,longer]=a.length<b.length?[a,b]:[b,a];
+ let i=0;
+ while(i<shorter.length&&shorter[i]===longer[i])i++;
+ return shorter.slice(i)===longer.slice(i+1);
+}
 function suggestRank(term,list){
- const best=new Map();
+ const best=new Map(), query=canonicalName(term);
  for(const s of list){
-  const score=nameScore(term,s.name);if(!score)continue;
-  const key=canonicalName(s.name),cur=best.get(key),item={...s,score};
+  const names=[s.name,...(Array.isArray(s.aliases)?s.aliases:[])];
+  const exactOrPrefix=Math.max(...names.map(name=>nameScore(term,name)));
+  const close=!exactOrPrefix&&["popular","known"].includes(s.source)&&names.some(name=>closeBrandSpelling(query,canonicalName(name)));
+  const score=exactOrPrefix*2||(close?3:s.source==="directory"?Math.min(1,Math.max(0,Number(s.score)||0)):0);
+  if(!score)continue;
+  const key=canonicalName(s.name),cur=best.get(key),item={...s,score,close};
   // One row per advertiser name; prefer an entry that already has a Page ID.
-  if(!cur||(!cur.id&&item.id)||(Boolean(cur.id)===Boolean(item.id)&&(sourceRank[item.source]||0)>(sourceRank[cur.source]||0)))best.set(key,cur&&!item.count?{...item,count:cur.count}:item);
+  if(!cur||item.score>cur.score||(item.score===cur.score&&((!cur.id&&item.id)||(Boolean(cur.id)===Boolean(item.id)&&(sourceRank[item.source]||0)>(sourceRank[cur.source]||0)))))best.set(key,cur&&!item.count?{...item,count:cur.count}:item);
  }
  return [...best.values()].sort((a,b)=>b.score-a.score||(sourceRank[b.source]||0)-(sourceRank[a.source]||0)||(b.count||0)-(a.count||0)||a.name.localeCompare(b.name)).slice(0,7);
 }
@@ -2197,7 +2215,7 @@ function localSuggestions(term){
  if(canonicalName(term).length<2)return [];
  return [
   ...readHistory().map(h=>({...h,source:"history"})),
-  ...knownPages.map(p=>({id:p.id,name:p.name,count:0,source:"known"})),
+  ...knownPages.map(p=>({id:p.id,name:p.name,count:0,source:"known",aliases:p.aliases})),
   ...(()=>{const ids=pageIds();return ukBrands.map(n=>({id:ids[canonicalName(n)]||"",name:n,count:0,source:"popular"}))})()
  ];
 }
@@ -2207,9 +2225,9 @@ function renderSuggest(state_){
  const box=$("suggest"),input=$("searchInput");
  if(state_==="hide"||(!suggest.items.length&&state_!=="loading"&&state_!=="empty"&&state_!=="limited")){box.hidden=true;input.setAttribute("aria-expanded","false");return}
  box.hidden=false;input.setAttribute("aria-expanded","true");
- const head=state_==="loading"?'<li class="sg-status"><span class="sg-dots"><i></i><i></i><i></i></span>Finding advertisers…</li>':state_==="empty"?'<li class="sg-status">No advertisers found yet. Press Enter to search ads mentioning “'+esc(suggest.term)+'”.</li>':state_==="limited"?'<li class="sg-status">Keep typing, or press Enter to search.</li>':"";
+ const head=state_==="loading"?'<li class="sg-status"><span class="sg-dots"><i></i><i></i><i></i></span>Finding advertisers…</li>':state_==="empty"?'<li class="sg-status">No advertisers found yet. Press Enter to look up “'+esc(suggest.term)+'”.</li>':state_==="limited"?'<li class="sg-status">Keep typing, or press Enter to search.</li>':"";
  const firstCat=suggest.items.findIndex(x=>x.source==="category");
- box.innerHTML=head+suggest.items.map((s,i)=>(i===firstCat?'<li class="sg-group" role="presentation">Advertisers running ads about “'+esc(suggest.term)+'”</li>':'')+(s.phrase?'<li role="option" id="sg-'+i+'" class="sg-item sg-phrase'+(i===suggest.active?' active':'')+'" aria-selected="'+(i===suggest.active)+'" data-sg="'+i+'"><span class="sg-text"><strong>🔍 '+esc(s.name)+'</strong><small>Narrower search</small></span></li>':s.all?'<li role="option" id="sg-'+i+'" class="sg-item sg-all'+(i===suggest.active?' active':'')+'" aria-selected="'+(i===suggest.active)+'" data-sg="'+i+'"><span class="sg-text"><strong>See all advertisers running ads about “'+esc(s.name)+'” →</strong></span></li>':'<li role="option" id="sg-'+i+'" class="sg-item'+(i===suggest.active?' active':'')+'" aria-selected="'+(i===suggest.active)+'" data-sg="'+i+'">'+logoHTML(s.id,s.name,"md sg-logo")+'<span class="sg-text"><strong>'+esc(s.name)+'</strong><small>'+(s.source==="category"?s.count+" ad"+(s.count===1?"":"s")+" about it"+(s.reach?" · UK reach "+compactNumber(s.reach):""):s.source==="history"?'Searched before':s.source==="known"?'Verified advertiser':s.source==="popular"?'Popular UK advertiser':s.count?s.count+(s.count>=100?"+":"")+" ads seen":"Advertiser directory")+'</small></span><span class="sg-go">↗</span></li>')).join("");
+ box.innerHTML=head+suggest.items.map((s,i)=>(i===firstCat?'<li class="sg-group" role="presentation">Advertisers running ads about “'+esc(suggest.term)+'”</li>':'')+(s.phrase?'<li role="option" id="sg-'+i+'" class="sg-item sg-phrase'+(i===suggest.active?' active':'')+'" aria-selected="'+(i===suggest.active)+'" data-sg="'+i+'"><span class="sg-text"><strong>🔍 '+esc(s.name)+'</strong><small>Narrower search</small></span></li>':s.all?'<li role="option" id="sg-'+i+'" class="sg-item sg-all'+(i===suggest.active?' active':'')+'" aria-selected="'+(i===suggest.active)+'" data-sg="'+i+'"><span class="sg-text"><strong>See all advertisers running ads about “'+esc(s.name)+'” →</strong></span></li>':'<li role="option" id="sg-'+i+'" class="sg-item'+(i===suggest.active?' active':'')+'" aria-selected="'+(i===suggest.active)+'" data-sg="'+i+'">'+logoHTML(s.id,s.name,"md sg-logo")+'<span class="sg-text"><strong>'+esc(s.name)+'</strong><small>'+(s.source==="category"?s.count+" ad"+(s.count===1?"":"s")+" about it"+(s.reach?" · UK reach "+compactNumber(s.reach):""):s.close?'Close spelling match':s.source==="history"?'Searched before':s.source==="known"?'Verified advertiser':s.source==="popular"?'Popular UK advertiser':s.count?s.count+(s.count>=100?"+":"")+" ads seen":"Advertiser directory")+'</small></span><span class="sg-go">↗</span></li>')).join("");
  input.setAttribute("aria-activedescendant",suggest.active>=0?"sg-"+suggest.active:"");
 }
 async function fetchSuggestions(term){
@@ -2252,8 +2270,22 @@ function onSearchInput(){
    const list=await fetchSuggestions(term);
    if($("searchInput").value.trim()!==term)return;
    suggest.items=suggestRank(term,mergeSuggestions(local,list));
-   // Few advertisers are named after the words: also list who runs ads about them.
-   if(area()!=="organic-social"&&suggest.items.length<4&&canonicalName(term).length>=4){
+   // Show directory matches immediately; don't hold them behind category research.
+   renderSuggest(suggest.items.length?"":"loading");
+   let exact=suggest.items.some(a=>a.id&&canonicalName(a.name)===canonicalName(term));
+   if(!exact&&canonicalName(term).length>=4){
+    try{
+     const r=await fetch("/api/advertisers?"+new URLSearchParams({q:term}),{cache:"no-store",signal:AbortSignal.timeout(40000)});
+     const d=await r.json();
+     if($("searchInput").value.trim()!==term)return;
+     const named=(r.ok&&Array.isArray(d.advertisers)?d.advertisers:[]).filter(a=>/^\d{3,30}$/.test(a.id||"")).map(a=>({...a,source:"directory",score:d.resolved?5:nameScore(term,a.name)}));
+     suggest.items=suggestRank(term,mergeSuggestions(suggest.items,named));
+     exact=suggest.items.some(a=>a.id&&canonicalName(a.name)===canonicalName(term));
+     renderSuggest(suggest.items.length?"":"loading");
+    }catch{}
+   }
+   // Category research is only a fallback when there is no exact advertiser.
+   if(area()!=="organic-social"&&!exact&&suggest.items.length<4&&canonicalName(term).length>=4){
     renderSuggest(suggest.items.length?"":"loading");
     const cat=await fetchCategorySuggestions(term);
     if($("searchInput").value.trim()!==term)return;
@@ -2267,7 +2299,7 @@ function onSearchInput(){
    if(err.name==="AbortError")return;
    renderSuggest(suggest.items.length?"":err.code==="RATE_LIMITED"?"limited":"hide");
   }
- },350);
+ },650);
 }
 function chooseSuggestion(i){
  const s=suggest.items[i];if(!s)return;

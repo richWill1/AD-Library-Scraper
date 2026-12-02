@@ -18,23 +18,24 @@
     pending.set(handle,job);
     return job;
   }
-  function confirmedAccount(page) {
-    try { return JSON.parse(sessionStorage.getItem('adsnoop-instagram-confirmations')||'{}')[page]; }
-    catch { return undefined; }
-  }
-  function rememberConfirmation(page,handle) {
+  function confirmedAccount(key, page, userId) {
     try {
-      const accounts=JSON.parse(sessionStorage.getItem('adsnoop-instagram-confirmations')||'{}');
-      delete accounts[page];accounts[page]=handle;
-      sessionStorage.setItem('adsnoop-instagram-confirmations',JSON.stringify(Object.fromEntries(Object.entries(accounts).slice(-40))));
+      const saved=localStorage.getItem('adsnoop-ig-account:'+key);
+      if (saved) return saved;
+      if (!userId) return JSON.parse(sessionStorage.getItem('adsnoop-instagram-confirmations')||'{}')[page];
     } catch {}
+  }
+  function rememberConfirmation(key,handle) {
+    handles.set(key,handle);
+    try { localStorage.setItem('adsnoop-ig-account:'+key,handle); } catch {}
   }
   function track(name,parameters={}){
     window.adsnoopWorkspaces.emit(name,{intelligence_area:'organic_social',platform:'instagram',subsection:selectedSection,...parameters});
   }
   // Official Instagram accounts published on these brands' websites.
-  const knownHandles = new Map([['careco.co.uk','careco_mobility']]);
-  const brandKey = value => value.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
+  const knownHandles = new Map([['careco.co.uk','careco_mobility'],['gymshark.com','gymshark']]);
+  const knownPages = new Map([['107666748486424','careco_mobility']]);
+  const brandKey = value => value.replaceAll('&',' and ').normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
   const format = {IMAGE:'Image',VIDEO:'Video',CAROUSEL_ALBUM:'Carousel'};
   const number = n => Number.isFinite(n) ? n.toLocaleString('en-GB') : 'Unavailable';
   const date = d => new Date(d).toLocaleDateString('en-GB');
@@ -69,7 +70,7 @@
       image.onerror=()=>image.remove(); visual.append(image);
     }else if(post.media_type==='VIDEO'&&https(post.media_url)){
       const poster=node('video'); poster.src=post.media_url+'#t=0.1'; poster.muted=true; poster.preload='metadata'; poster.playsInline=true;
-      poster.setAttribute('aria-hidden','true'); poster.tabIndex=-1; visual.append(poster);
+      poster.setAttribute('aria-hidden','true'); poster.tabIndex=-1; poster.onerror=()=>poster.replaceWith(node('span','Preview unavailable')); visual.append(poster);
     }else visual.append(node('span','Preview unavailable'));
     visual.append(badge(post));
     if(post.media_type==='VIDEO'&&visual.querySelector('img,video')){const play=node('span','▶'); play.className='oa-play'; play.setAttribute('aria-hidden','true'); visual.append(play);}
@@ -164,9 +165,10 @@
     close.focus();
     track('organic_post_open',{entity_type:'post'});
   }
-  window.renderOrganicActivity = (panel, brand, page, website, officialHandle, section) => {
+  window.renderOrganicActivity = (panel, brand, page, website, officialHandle, section, userId='') => {
     selectedSection=section;
-    const key=[page,brand,website,officialHandle,section].join('|');
+    const accountKey=JSON.stringify([userId,page]);
+    const key=[accountKey,brand,website,officialHandle,section].join('|');
     if (panel.dataset.brand===key && panel.childElementCount) return;
     panel.dataset.brand=key;
     panel.replaceChildren();
@@ -176,27 +178,63 @@
     settings.append(node('summary','Change Instagram account'));
     let host='';
     try { host=new URL(website).hostname.replace(/^www\./,''); } catch {}
-    const verified=officialHandle || knownHandles.get(host);
+    const verified=officialHandle || knownPages.get(page) || knownHandles.get(host);
     const label=node('label','Instagram username ');
     const input=node('input');
     input.placeholder='@username';
     input.required=true;
     input.maxLength=31;
     const suggested=brand==='Advertiser'||brand.startsWith('Facebook Page ')?'':brandKey(brand).slice(0,30);
-    const confirmed=handles.get(page)||confirmedAccount(page);
+    const confirmed=handles.get(accountKey)||confirmedAccount(accountKey,page,userId);
     input.value=confirmed||verified||suggested;
     label.append(input);
-    const submit=node('button','Load Instagram posts');
+    const submit=node('button','Confirm Instagram account');
     submit.className='filter';
     form.append(label,submit);
     const status=node('p','Check or change the Instagram username for '+brand+'.');
     status.setAttribute('role','status');
     const results=node('div');
+    const links=node('div');
+    links.className='oa-account-links';
+    function externalLink(label, url) {
+      const link=node('a',label);
+      link.href=url;
+      link.target='_blank';
+      link.rel='noopener noreferrer';
+      return link;
+    }
+    function showAccount(handle, matched) {
+      links.replaceChildren();
+      if (/^[a-z0-9._]{1,30}$/i.test(handle||'')) {
+        const profile='https://www.instagram.com/'+encodeURIComponent(handle)+'/';
+        links.append(externalLink((matched?'':'Possible match · ')+'@'+handle+' ↗',profile));
+        if (matched) return;
+      }
+      const query=suggested?brand:(handle||'');
+      const search='https://www.instagram.com/explore/search/keyword/';
+      links.append(externalLink('Search Instagram ↗',query?search+'?'+new URLSearchParams({q:query}):'https://www.instagram.com/explore/'));
+    }
+    showAccount(input.value,!!(confirmed||verified));
+    const confirm=node('button','Use @'+suggested);
+    confirm.className='filter';
+    confirm.type='button';
+    confirm.hidden=!!(confirmed||verified)||!suggested;
+    confirm.onclick=()=>{input.value=suggested;void load(false);};
     settings.append(form);
-    panel.append(status,settings,results);
+    panel.append(links,status,confirm,settings,results);
     async function load(automatic){
-      const handle=input.value.trim();
-      if(!handle)return;
+      const handle=input.value.trim().replace(/^@/,'').toLowerCase();
+      if (!/^[a-z0-9._]{1,30}$/.test(handle)) {
+        status.textContent='Enter a valid Instagram username.';
+        return;
+      }
+      if (!automatic) {
+        rememberConfirmation(accountKey,handle);
+        showAccount(handle,true);
+        confirm.hidden=true;
+        settings.open=false;
+        track('brand_match_confirmed',{match_method:'user_confirmation',match_confidence_band:'user_confirmed'});
+      }
       submit.disabled=true;
       status.textContent='Loading Instagram posts…';
       results.replaceChildren();
@@ -204,19 +242,8 @@
         const data=await readFeed(handle.replace(/^@/,'').toLowerCase());
         if(panel.dataset.brand!==key)return;
         const p=data.profile;
-        if(automatic&&!confirmed&&!verified){
-          settings.open=true;
-          status.textContent='Possible account: '+(p.name||p.username)+' (@'+p.username+'). Check the profile and confirm if it belongs to '+brand+'.';
-          const candidate=node('a',' Check Instagram profile');candidate.href='https://www.instagram.com/'+encodeURIComponent(p.username)+'/';candidate.target='_blank';candidate.rel='noopener noreferrer';status.append(candidate);
-          track('brand_match_failed',{match_method:'username_candidate',match_confidence_band:'unconfirmed'});
-          return;
-        }
-        handles.set(page,p.username);
-        if(!automatic){
-          rememberConfirmation(page,p.username);
-          track('brand_match_confirmed',{match_method:'user_confirmation',match_confidence_band:'user_confirmed'});
-        }
-        status.textContent='Instagram · @'+p.username;
+        showAccount(p.username,true);
+        status.textContent='';
         const profile=node('header');
         profile.className='oa-profile';
         if(https(p.profile_picture_url)){
@@ -259,14 +286,15 @@
         sort.onchange=()=>{track('filter_applied');render();};render();
       }catch(error){
         if(panel.dataset.brand!==key)return;
-        settings.open=true;
-        status.textContent=automatic&&error.status===404?'No public professional Instagram feed matched this username. Check the account and try again.':(error.message||'Instagram posts could not be loaded.');
+        if(error.status===404)settings.open=true;
+        status.textContent=error.status===503?'Instagram posts are temporarily unavailable here.':automatic&&error.status===404?'No public professional Instagram feed matched this username. Check the account and try again.':(error.message||'Instagram posts could not be loaded.');
         track(error.status===404?'brand_match_failed':'feature_unavailable',{match_method:automatic?'automatic':'manual'});
       }
       finally{submit.disabled=false;}
     }
     form.onsubmit=event=>{event.preventDefault();void load(false);};
-    if(input.value)void load(true);
+    if(confirmed||verified)void load(true);
+    else if(suggested)status.textContent='Confirm the suggested account or choose another Instagram profile.';
     else settings.open=true;
   };
 })();

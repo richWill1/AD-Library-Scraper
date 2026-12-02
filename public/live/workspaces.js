@@ -28,7 +28,7 @@
   let previousArea = '';
   function emit(name, parameters = {}) {
     window.dispatchEvent(new CustomEvent('adsnoop:analytics', {detail:{name, parameters}}));
-    if (location.hostname !== 'adsnoop.co.uk' || !analyticsReady) return;
+    if (location.hostname !== 'adsnoop.co.uk' || !analyticsReady || name === 'page_view') return;
     try { if (localStorage.getItem('adsnoop-analytics-choice') !== 'allow') return; } catch { return; }
     window.dataLayer ||= [];
     (function(){window.dataLayer.push(arguments);})('event', name, parameters);

@@ -109,19 +109,13 @@ async function directoryPages(){
  }
  return {combined,curated};
 }
-export async function directoryIdentity(id:string){
- if(!idOK(id))return undefined;
+export async function directoryPage(id:string){
  const {combined}=await directoryPages();
- const page=combined.get(id);
- if(!page)return undefined;
- const social=page.social;
- const current=social && Date.now()-social.verifiedAt<30*86400000;
- return {id:page.id,name:page.name,category:page.category,website:current?social.website:undefined,
-  instagramHandle:current?social.instagramHandle:undefined};
+ return combined.get(id)||null;
 }
 export async function directorySearch(q:string,handle=false){
  const {combined,curated}=await directoryPages();
  return [...combined.values()].map(p=>({id:p.id,name:p.name,alias:p.alias,curated:curated.get(p.id),category:p.category,adCount:p.seen.length,lastSeen:p.lastSeen,
-  score:handle?Number(p.alias?.toLowerCase()===q.toLowerCase()):Math.max(score(q,p.name),p.alias?score(q,p.alias):0)}))
+  score:handle?Number(p.alias?.toLowerCase()===q.toLowerCase()):Math.max(score(q,p.name),p.alias?score(q,p.alias):0,...(knownAdvertisers.find(a=>a.pageId===p.id)?.aliases||[]).map(a=>score(q,a)))}))
  .filter(p=>p.score).sort((a,b)=>b.score-a.score||b.lastSeen-a.lastSeen).slice(0,12);
 }

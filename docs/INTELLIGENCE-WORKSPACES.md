@@ -54,7 +54,7 @@ TikTok Shop describes separate seller and creator authorisation. Seller scopes c
 | `competitor_added`, `competitor_comparison_started`, `ad_detail_view`, `organic_post_view` | Section context plus `entity_type`. |
 | `filter_applied`, `feature_unavailable` | Section context and an applicable status or match method. |
 
-The existing advertiser-search event and article attribution remain. Initial load, route changes and browser history use controlled manual page views for this research shell. Consent gates Google dispatch. Preview can inspect local `adsnoop:analytics` events without writing to production GA4. Before a production release, disable the web stream’s Enhanced Measurement history page views and verify a single event per screen in DebugView and the network panel. Product, creator and shop detail events are reserved until those views have data.
+The existing advertiser-search event and article attribution remain. The live site keeps the existing Google page-view configuration. Consent gates Google dispatch, and route changes emit `intelligence_section_view` independently. Local `adsnoop:analytics` events exercise route transitions without sending manual page views to production. GA4 DebugView and the web stream’s Enhanced Measurement history setting still need verification. Product, creator and shop detail events are reserved until those views have data.
 
 - [Google’s manual page view guidance](https://developers.google.com/analytics/devguides/collection/ga4/views)
 
