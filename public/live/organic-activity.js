@@ -33,7 +33,7 @@
     window.adsnoopWorkspaces.emit(name,{intelligence_area:'organic_social',platform:'instagram',subsection:selectedSection,...parameters});
   }
   // Official Instagram accounts published on these brands' websites.
-  const knownHandles = new Map([['careco.co.uk','careco_mobility']]);
+  const knownHandles = new Map([['careco.co.uk','careco_mobility'],['gymshark.com','gymshark']]);
   const brandKey = value => value.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
   const format = {IMAGE:'Image',VIDEO:'Video',CAROUSEL_ALBUM:'Carousel'};
   const number = n => Number.isFinite(n) ? n.toLocaleString('en-GB') : 'Unavailable';
@@ -72,8 +72,29 @@
     const status=node('p','Check or change the Instagram username for '+brand+'.');
     status.setAttribute('role','status');
     const results=node('div');
+    const links=node('div');
+    links.className='oa-account-links';
+    function externalLink(label, url) {
+      const link=node('a',label);
+      link.href=url;
+      link.target='_blank';
+      link.rel='noopener noreferrer';
+      return link;
+    }
+    function showAccount(handle, matched) {
+      links.replaceChildren();
+      if (/^[a-z0-9._]{1,30}$/i.test(handle||'')) {
+        const profile='https://www.instagram.com/'+encodeURIComponent(handle)+'/';
+        links.append(externalLink((matched?'':'Possible match · ')+'@'+handle+' ↗',profile));
+        if (matched) return;
+      }
+      const query=suggested?brand:(handle||'');
+      const search='https://www.instagram.com/explore/search/keyword/';
+      links.append(externalLink('Search Instagram ↗',query?search+'?'+new URLSearchParams({q:query}):'https://www.instagram.com/explore/'));
+    }
+    showAccount(input.value,!!(confirmed||verified));
     settings.append(form);
-    panel.append(status,settings,results);
+    panel.append(links,status,settings,results);
     async function load(automatic){
       const handle=input.value.trim();
       if(!handle)return;
@@ -87,7 +108,7 @@
         if(automatic&&!confirmed&&!verified){
           settings.open=true;
           status.textContent='Possible account: '+(p.name||p.username)+' (@'+p.username+'). Check the profile and confirm if it belongs to '+brand+'.';
-          const candidate=node('a',' Check Instagram profile');candidate.href='https://www.instagram.com/'+encodeURIComponent(p.username)+'/';candidate.target='_blank';candidate.rel='noopener noreferrer';status.append(candidate);
+          showAccount(p.username,false);
           track('brand_match_failed',{match_method:'username_candidate',match_confidence_band:'unconfirmed'});
           return;
         }
@@ -96,7 +117,8 @@
           rememberConfirmation(page,p.username);
           track('brand_match_confirmed',{match_method:'user_confirmation',match_confidence_band:'user_confirmed'});
         }
-        status.textContent='Instagram · @'+p.username;
+        showAccount(p.username,true);
+        status.textContent='';
         const profile=node('header');
         profile.className='oa-profile';
         if(https(p.profile_picture_url)){
@@ -155,8 +177,8 @@
         filter.onchange=sort.onchange=()=>{track('filter_applied');render();};render();
       }catch(error){
         if(panel.dataset.brand!==key)return;
-        settings.open=true;
-        status.textContent=automatic&&error.status===404?'No public professional Instagram feed matched this username. Check the account and try again.':(error.message||'Instagram posts could not be loaded.');
+        if(error.status===404)settings.open=true;
+        status.textContent=error.status===503?'Instagram posts are temporarily unavailable here.':automatic&&error.status===404?'No public professional Instagram feed matched this username. Check the account and try again.':(error.message||'Instagram posts could not be loaded.');
         track(error.status===404?'brand_match_failed':'feature_unavailable',{match_method:automatic?'automatic':'manual'});
       }
       finally{submit.disabled=false;}
