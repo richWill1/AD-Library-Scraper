@@ -904,6 +904,9 @@ function barEta(ready,total){
 }
 // Facts about the advertiser's ads, filled in as the list and each preview arrive.
 const monthYear=s=>{const d=new Date(s+"T12:00:00Z");return Number.isFinite(d.getTime())?d.toLocaleDateString("en-GB",{month:"short",year:"numeric"}):""};
+// Formats seen during this load, kept even if a creative later fails to display.
+const seenFormat=new Map();
+const knownFormat=id=>{const f=formatOf(id);if(f)seenFormat.set(id,f);return f||seenFormat.get(id)||null};
 const compact=n=>n>=1e6?(n/1e6).toFixed(n>=1e7?0:1).replace(/\.0$/,"")+"M":n>=1e3?Math.round(n/1e3)+"K":String(n);
 function loadFacts(){
  const rows=state.rows||[];if(!rows.length)return [];
@@ -914,7 +917,7 @@ function loadFacts(){
  const week=days.filter(d=>d<=7).length,longest=days.length?Math.max(...days):null;
  const reaches=rows.map(a=>a.reach).filter(n=>typeof n==="number"&&Number.isFinite(n));
  const counts={static:0,video:0,carousel:0,catalogue:0};let checked=0;
- for(const a of rows){const f=formatOf(a.id);if(f){counts[f]++;checked++}}
+ for(const a of rows){const f=knownFormat(a.id);if(f&&f!=="catalogue"){counts[f]++;checked++}}
  const order=["static","video","carousel","catalogue"].filter(k=>counts[k]);
  const mix=checked?order.map(k=>counts[k]+" "+formatLabel[k].toLowerCase()).join(" · "):"";
  return [
@@ -943,7 +946,7 @@ function paintStrip(ids){
   const slot=strip.querySelector('[data-slot="'+id+'"]');if(!slot||slot.classList.contains("in")||slot.classList.contains("fail"))return;
   const m=mediaCache.get(id);
   if(m&&m.items&&m.items.length){
-   const first=m.items[0],src=safeMedia(first.kind==="video"?(first.poster||""):first.url),f=formatOf(id);
+   const first=m.items[0],src=safeMedia(first.kind==="video"?(first.poster||""):first.url),f=knownFormat(id);
    slot.classList.add("in");slot.setAttribute("aria-label","Open ad "+(i+1)+(f?", "+formatLabel[f].toLowerCase():""));
    if(src){const im=new Image();im.alt="";im.decoding="async";im.src=src;slot.appendChild(im)}
    if(f==="video"||f==="carousel")slot.insertAdjacentHTML("beforeend",'<span class="lp-badge" aria-hidden="true">'+(f==="video"?"▶":"❐")+'</span>');
@@ -953,7 +956,7 @@ function paintStrip(ids){
 // A quick look at one ad from the loading panel, without waiting for the grid.
 function previewAd(id){
  const a=findAd(id);if(!a)return;
- const m=mediaCache.get(id),first=m?.items?.[0],f=formatOf(id),d=daysRunning(a);
+ const m=mediaCache.get(id),first=m?.items?.[0],f=knownFormat(id),d=daysRunning(a);
  let media='<div class="lp-pmedia wait">Preview still loading…</div>';
  if(first){const url=safeMedia(first.url),poster=safeMedia(first.poster||"");media='<div class="lp-pmedia">'+(first.kind==="video"&&url?'<video src="'+esc(url)+'"'+(poster?' poster="'+esc(poster)+'"':'')+' controls muted playsinline preload="metadata"></video>':url?'<img src="'+esc(url)+'" alt="">':'')+'</div>'}
  else{const im=document.querySelector('#loadbarStrip [data-slot="'+(window.CSS&&CSS.escape?CSS.escape(id):id)+'"] img');if(im&&safeMedia(im.src))media='<div class="lp-pmedia"><img src="'+esc(im.src)+'" alt=""></div>';else if(mediaState.get(id)?.status==="failed")media='<div class="lp-pmedia wait">No preview available</div>'}
