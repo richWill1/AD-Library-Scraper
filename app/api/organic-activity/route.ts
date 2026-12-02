@@ -21,7 +21,7 @@ export async function GET(request: Request) {
   if (!/^[a-z0-9._]{1,30}$/.test(handle)) return NextResponse.json({error:'Enter a valid Instagram username.'},{status:400});
   const source = process.env.META_ORGANIC_IG_ID || '';
   const token = process.env.META_ORGANIC_ACCESS_TOKEN || '';
-  if (!token || !idPattern.test(source)) return NextResponse.json({error:'The preview Instagram connection is awaiting setup.'},{status:503});
+  if (!token || !idPattern.test(source)) return NextResponse.json({error:'The Instagram connection is awaiting setup.',code:'ORGANIC_NOT_CONFIGURED'},{status:503});
   const now = Date.now();
   const cached = cache.get(handle);
   if (cached && cached.expires > now) return NextResponse.json(cached.data);
@@ -44,6 +44,13 @@ export async function GET(request: Request) {
     return NextResponse.json(await work);
   } catch (error) {
     if (error instanceof OrganicError && error.status === 404) return NextResponse.json({error:error.message},{status:404});
+    if (error instanceof OrganicError && error.status === 403) {
+      const expired = error.message.includes('expired');
+      return NextResponse.json({
+        error: expired ? 'The Instagram connection needs renewal.' : 'The Instagram connection lacks permission to read this feed.',
+        code: expired ? 'ORGANIC_CONNECTION_EXPIRED' : 'ORGANIC_PERMISSION_REQUIRED',
+      }, {status:503});
+    }
     const rateLimited = error instanceof OrganicError && error.status === 429;
     return NextResponse.json({error:rateLimited?'Meta is limiting organic requests. Try again shortly.':'Meta could not load this Instagram feed. Check the username or try again shortly.'},{status:rateLimited?429:502});
   }
