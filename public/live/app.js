@@ -194,9 +194,9 @@ function identityLinks(){
  return '<span style="display:block;margin-top:6px;font-size:13px;font-weight:500"><a href="'+esc(pageUrl)+'" target="_blank" rel="noopener noreferrer">Facebook Page</a> · Page ID '+esc(id)+' · <a href="'+esc(lib)+'" target="_blank" rel="noopener noreferrer">Page Ad Library</a>'+site+cat+'</span>';
 }
 function showHeader(){
- {const title=state.view==="intel"?state.brand+" — Intelligence":state.view==="saved"?"Your saved ideas.":state.view==="insights"?(state.brand?state.brand+" — Messaging":"Messaging map."):state.view==="tracker"?(!(auth.enabled&&!auth.signedIn)&&!auth.checking&&activeBrand()&&!trk.mode&&activeBrand().competitors.length?activeBrand().name+" vs competitors.":"My competitors."):state.view==="compare"?"You vs your competitors.":(state.brand?(state.rows.length||state.loading?state.brand+" — Active ads":state.brand+" — No active UK ads"):"The creative library.");
+ {const title=state.view==="organic"?state.brand+" — Organic Activity":state.view==="intel"?state.brand+" — Intelligence":state.view==="saved"?"Your saved ideas.":state.view==="insights"?(state.brand?state.brand+" — Messaging":"Messaging map."):state.view==="tracker"?(!(auth.enabled&&!auth.signedIn)&&!auth.checking&&activeBrand()&&!trk.mode&&activeBrand().competitors.length?activeBrand().name+" vs competitors.":"My competitors."):state.view==="compare"?"You vs your competitors.":(state.brand?(state.rows.length||state.loading?state.brand+" — Active ads":state.brand+" — No active UK ads"):"The creative library.");
  $("heading").innerHTML=(state.view!=="saved"&&state.view!=="compare"&&state.view!=="tracker"&&state.brand&&state.page?logoHTML(state.page,state.brand,"lg",state.identity&&state.identity.picture,state.identity&&state.identity.logo):"")+'<span>'+esc(title)+'</span>';}
- {let base=state.view==="intel"?"":state.view==="saved"?"Ads saved in this browser.":state.view==="insights"?"Hooks, benefits, offers, proof and calls to action across the loaded ads.":state.view==="tracker"?(!(auth.enabled&&!auth.signedIn)&&!auth.checking&&activeBrand()&&!trk.mode&&activeBrand().competitors.length?"All of their live UK ads, side by side: opportunities, creative mix, launch activity and messaging.":"Track your brand against up to "+COMP_MAX+" competitors, from their live UK ads."):state.view==="compare"?"Your brand side by side with up to 5 pinned competitors, from their live UK ads.":state.adsFailed&&state.page?"The Page was identified, but Meta’s ad lookup failed. This does not mean there are zero ads.":state.loading&&state.brand?"Loading active UK ads…":state.brand&&state.page&&!state.rows.length?"Page found. Meta returned no active ads for this Page in the selected countries.":state.brand?"Loaded from Meta's public Ad Library. Refresh the search to update.":"Search a brand to discover its Facebook advertiser pages.";
+ {let base=state.view==="organic"?"":state.view==="intel"?"":state.view==="saved"?"Ads saved in this browser.":state.view==="insights"?"Hooks, benefits, offers, proof and calls to action across the loaded ads.":state.view==="tracker"?(!(auth.enabled&&!auth.signedIn)&&!auth.checking&&activeBrand()&&!trk.mode&&activeBrand().competitors.length?"All of their live UK ads, side by side: opportunities, creative mix, launch activity and messaging.":"Track your brand against up to "+COMP_MAX+" competitors, from their live UK ads."):state.view==="compare"?"Your brand side by side with up to 5 pinned competitors, from their live UK ads.":state.adsFailed&&state.page?"The Page was identified, but Meta’s ad lookup failed. This does not mean there are zero ads.":state.loading&&state.brand?"Loading active UK ads…":state.brand&&state.page&&!state.rows.length?"Page found. Meta returned no active ads for this Page in the selected countries.":state.brand?"Loaded from Meta's public Ad Library. Refresh the search to update.":"Search a brand to discover its Facebook advertiser pages.";
   if(state.view==="discover"&&state.identity&&state.identity.evidence&&!state.loading&&!state.adsFailed)base=state.identity.evidence+(state.page&&!state.rows.length?" Page found, no active UK ads.":"");
   const links=state.view==="discover"?identityLinks():"";
   if(links)$("subheading").innerHTML=esc(base)+links;else $("subheading").textContent=base;}
@@ -391,8 +391,8 @@ function startHTML(){
 }
 function renderViewTabs(){
  const el=$("viewtabs"),panel=$("research-panel");
- const has=!!state.brand&&state.rows.length>0;
- const show=has&&["discover","intel","insights"].includes(state.view);
+ const has=!!state.brand&&(state.rows.length>0||/^\d{1,30}$/.test(state.page));
+ const show=has&&["discover","intel","insights","organic"].includes(state.view);
  el.hidden=!show;
  document.body.classList.toggle("has-tabs",show);
  if(show){
@@ -403,7 +403,7 @@ function renderViewTabs(){
   panel.removeAttribute("aria-labelledby");
  }
  const tab=(view,label)=>'<button type="button" id="research-tab-'+view+'" class="viewtab" role="tab" aria-controls="research-panel" data-view="'+view+'" aria-selected="'+(state.view===view)+'" tabindex="'+(state.view===view?0:-1)+'">'+label+'</button>';
- const html=show?tab("discover","Ads")+tab("intel","Intelligence")+tab("insights","Messaging"):"";
+ const html=show?tab("discover","Ads")+(state.rows.length?tab("intel","Intelligence")+tab("insights","Messaging"):"")+tab("organic","Organic Activity"):"";
  if(el.dataset.markup!==html){el.innerHTML=html;el.dataset.markup=html}
 }
 function empty(title,detail,html){return '<div class="empty"><h3>'+esc(title)+'</h3><p>'+esc(detail)+'</p>'+(html||"")+'</div>'}
@@ -421,10 +421,13 @@ function renderCards(){
  if(observer)observer.disconnect();
  showHeader();
  renderBrands();
- const intel=state.view==="intel";
- $("cards").hidden=intel;
- $("pager").hidden=intel;
+ const intel=state.view==="intel", organic=state.view==="organic";
+ const organicPanel=$("organic-activity");
+ organicPanel.hidden=!organic;
+ $("cards").hidden=intel||organic;
+ $("pager").hidden=intel||organic;
  renderIntel();
+ if(organic){setBar("hide");$("toolbar").style.display="none";$("metrics").hidden=true;window.renderOrganicActivity(organicPanel,state.brand,state.page);return}
  if(intel){setBar("hide");renderPinbar();return}
  const all=state.view==="discover"||state.view==="saved"?shownRows():[],rows=all.slice(0,state.limit),hidden=all.length-rows.length;
  if(state.view==="insights"){setBar("hide");$("cards").innerHTML='<div style="grid-column:1/-1">'+messagingView()+'</div>';hydrateThumbs();$("pager").innerHTML="";$("toolbar").style.display="none";renderPinbar();return}

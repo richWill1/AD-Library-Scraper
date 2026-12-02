@@ -27,3 +27,7 @@ Need authenticated access to the Meta developer app and an authorised profession
 ## Live verification — 2 December 2026
 
 Meta Graph API Explorer v27.0 confirmed the AdSnoop Page is linked to @getadsnoop. AdSnoop Organic used that professional account as the source for a live Gymshark Business Discovery request. Meta returned the profile username, follower and media counts and three recent posts with timestamps, media types, likes and comments. The sample included two carousels and a video. This clears the first independent-brand data gate. Server-side credential setup, the preview tab, the wider brand test matrix and Facebook public access are still pending.
+
+## Preview implementation
+
+The brand dashboard now has an Organic Activity tab with manual Instagram username entry. The isolated Instagram endpoint uses META_ORGANIC_IG_ID and META_ORGANIC_ACCESS_TOKEN, with bounded in-memory caching and request throttling. Configure a dedicated, authorised Meta user token in Render Preview. Never copy it into the repository or chat. The site still needs an end-to-end live check, expanded field probes, account matching, pagination and Facebook access review.

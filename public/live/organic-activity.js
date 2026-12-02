@@ -1,0 +1,81 @@
+(() => {
+  const handles = new Map();
+  const format = {IMAGE:'Image',VIDEO:'Video',CAROUSEL_ALBUM:'Carousel'};
+  const number = n => Number.isFinite(n) ? n.toLocaleString('en-GB') : 'Unavailable';
+  const date = d => new Date(d).toLocaleDateString('en-GB');
+  const https = value => typeof value === 'string' && /^https:\/\//i.test(value);
+  function node(tag,text) {
+    const el=document.createElement(tag);
+    if(text!=null)el.textContent=text;
+    return el;
+  }
+  window.renderOrganicActivity = (panel, brand, page) => {
+    if (panel.dataset.brand===page && panel.childElementCount) return;
+    panel.dataset.brand=page;
+    panel.replaceChildren();
+    const form=node('form');
+    const label=node('label','Instagram username ');
+    const input=node('input');
+    input.placeholder='@username';
+    input.required=true;
+    input.maxLength=31;
+    input.value=handles.get(page)||'';
+    label.append(input);
+    const submit=node('button','Load Instagram posts');
+    submit.className='filter';
+    form.append(label,submit);
+    const status=node('p','Enter the Instagram username for '+brand+'.');
+    status.setAttribute('role','status');
+    const results=node('div');
+    panel.append(form,status,results);
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      const handle=input.value.trim();
+      handles.set(page,handle);
+      submit.disabled=true;
+      status.textContent='Loading Instagram posts…';
+      results.replaceChildren();
+      try {
+        const response=await fetch('/api/organic-activity?'+new URLSearchParams({handle}),{signal:AbortSignal.timeout(15000)});
+        const data=await response.json();
+        if(!response.ok)throw Error(data.error);
+        const p=data.profile;
+        status.textContent='Instagram · @'+p.username;
+        results.append(node('h3',p.name||p.username),node('p',number(p.followers_count)+' followers · '+number(p.media_count)+' published posts'));
+        const posts=data.posts.filter(post=>Number.isFinite(Date.parse(post.timestamp)));
+        const cutoff=Date.now()-30*86400000;
+        const recent=posts.filter(post=>Date.parse(post.timestamp)>=cutoff);
+        if(!data.hasMore||posts.some(post=>Date.parse(post.timestamp)<cutoff))results.append(node('p',recent.length+' posts in the last 30 days · '+(recent.length*7/30).toFixed(1)+' per week'));
+        results.append(node('p','Public posts may also have been promoted.'));
+        const filter=node('select'), sort=node('select');
+        filter.setAttribute('aria-label','Post format');
+        sort.setAttribute('aria-label','Sort posts');
+        filter.add(new Option('All formats',''));
+        for(const [value,name] of Object.entries(format))filter.add(new Option(name,value));
+        sort.add(new Option('Newest','date'));
+        sort.add(new Option('Most visible engagement','engagement'));
+        const grid=node('div'); grid.className='organic-activity-grid';
+        results.append(filter,sort,grid);
+        const engagement=post=>[post.like_count,post.comments_count].some(Number.isFinite)?(post.like_count||0)+(post.comments_count||0):-1;
+        function render(){
+          const visible=posts.filter(post=>!filter.value||filter.value===post.media_type);
+          visible.sort((a,b)=>(sort.value==='engagement'?engagement(b)-engagement(a):0)||Date.parse(b.timestamp)-Date.parse(a.timestamp));
+          grid.replaceChildren(...visible.map(post=>{
+            const card=node('article');
+            if(https(post.media_url)&&post.media_type!=='VIDEO'){
+              const image=node('img'); image.src=post.media_url; image.alt=''; image.loading='lazy'; image.referrerPolicy='no-referrer'; card.append(image);
+            }
+            card.append(node('strong',(format[post.media_type]||'Post')+' · '+date(post.timestamp)));
+            if(post.caption)card.append(node('p',post.caption));
+            card.append(node('p',number(post.like_count)+' likes · '+number(post.comments_count)+' comments'));
+            if(https(post.permalink)){const link=node('a','View on Instagram');link.href=post.permalink;link.target='_blank';link.rel='noopener noreferrer';card.append(link);}
+            return card;
+          }));
+          if(!visible.length)grid.append(node('p','No posts to show.'));
+        }
+        filter.onchange=render;sort.onchange=render;render();
+      }catch(error){status.textContent=error.message||'Instagram posts could not be loaded.';}
+      finally{submit.disabled=false;}
+    };
+  };
+})();
