@@ -2,7 +2,7 @@ import { database, seal, unseal } from '@/lib/meta-token-store';
 import { metaFetch } from '@/lib/meta-api';
 
 export const version = 'v26.0';
-export const scopes = 'pages_show_list,pages_read_engagement,instagram_basic';
+export const scopes = 'pages_show_list,pages_read_engagement,instagram_basic,instagram_manage_insights';
 export const cookie = 'adsnoop-organic-login';
 export const idPattern = /^\d{1,30}$/;
 
