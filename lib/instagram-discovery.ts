@@ -15,9 +15,9 @@ export class LookupError extends Error {
 const baseMedia = 'id,caption,timestamp,permalink,media_type,media_url,like_count,comments_count';
 // Video posters and carousel slides let the grid and viewer show every format.
 const richMedia = baseMedia + ',thumbnail_url,children{id,media_type,media_url,thumbnail_url}';
-const profileFields = 'id,username,name,profile_picture_url,followers_count,media_count';
+const profileFields = 'id,username,name,profile_picture_url,followers_count,media_count,website';
 
-export type Profile = {id?: string; username: string; name?: string; profile_picture_url?: string; biography?: string; followers_count?: number; media_count?: number};
+export type Profile = {id?: string; username: string; name?: string; website?: string; profile_picture_url?: string; biography?: string; followers_count?: number; media_count?: number};
 export type Feed = {profile: Profile; posts: unknown[]; hasMore: boolean; limit: number; fetchedAt: string};
 
 const cache = new Map<string, {expires: number; data: unknown}>();
@@ -77,7 +77,7 @@ async function cached<T>(key: string, ttl: number, work: () => Promise<T>): Prom
   let job = pending.get(key) as Promise<T> | undefined;
   if (!job) {
     requestTimes = requestTimes.filter(time => now - time < 60000);
-    if (requestTimes.length >= 30 || pending.size >= 6) throw new LookupError('Organic Instagram is busy. Try again in a minute.', 429, 'busy');
+    if (requestTimes.length >= 90 || pending.size >= 12) throw new LookupError('Organic Instagram is busy. Try again in a minute.', 429, 'busy');
     requestTimes.push(now);
     const store = (data: unknown, life: number) => {
       if (cache.size >= 300) cache.delete(cache.keys().next().value as string);
@@ -122,7 +122,14 @@ export async function instagramProfile(handle: string): Promise<Profile> {
   if (!handlePattern.test(handle)) throw new LookupError('Enter a valid Instagram username.', 400, 'invalid');
   const {source, token} = credentials();
   return cached('profile:' + handle, 86400000, async () => {
-    const result = await graph(source, {fields: `business_discovery.username(${handle}){${profileFields}}`}, token);
+    let result;
+    try {
+      result = await graph(source, {fields: `business_discovery.username(${handle}){${profileFields}}`}, token);
+    } catch (error) {
+      // If Meta rejects the website field, check the profile without it.
+      if (!(error instanceof OrganicError) || error.status !== 502 || error.metaCode === 110 || error.metaSubcode === 2207013) throw error;
+      result = await graph(source, {fields: `business_discovery.username(${handle}){${profileFields.replace(',website', '')}}`}, token);
+    }
     const profile = result.business_discovery;
     if (!profile?.username) throw new LookupError('This profile is not a public business or creator account.', 404, 'unsupported');
     return profile as Profile;

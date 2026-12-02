@@ -37,8 +37,28 @@ export function scopeOf(handle: string, base: string): Scope {
 
 // Usernames worth checking for a brand name. Name matches are only ever
 // offered as suggestions for a person to confirm.
-export function candidateHandles(name: string) {
+export function candidateHandles(name: string, host = '') {
   const {base} = splitBrand(name);
-  if (!base || base.length > 27 || /^\d+$/.test(base)) return [];
-  return [base, base + 'uk', base + '_uk', base + 'official'].filter(handle => handle.length <= 30);
+  const out: string[] = [];
+  const add = (handle: string) => { if (handle && handle.length <= 30 && !/^\d+$/.test(handle) && !out.includes(handle)) out.push(handle); };
+  if (base && base.length <= 27) add(base);
+  // "John Lewis & Partners" -> johnlewis
+  const leadWords = stripDomain(name).split(/\s+&\s+/)[0].trim();
+  const lead = brandKey(leadWords);
+  if (name.includes('&') && leadWords.split(/\s+/).length >= 2 && lead !== base) add(lead);
+  // The website's own name: hammonds-uk.com -> hammondsuk, ao.com -> aocom
+  const label = host.split('.')[0]?.toLowerCase().replace(/[^a-z0-9]/g, '') || '';
+  if (label.length >= 2 && label !== base) add(label);
+  if (label && /\.com$/.test(host) && label.length <= 4) add(label + 'com');
+  if (base && base.length <= 27) add(base + 'uk');
+  return out.slice(0, 5);
+}
+
+// Registrable host for comparing an Instagram profile's website with the advertiser's.
+export function siteKey(url = '') {
+  try {
+    const host = new URL(/^https?:/i.test(url) ? url : 'https://' + url).hostname.toLowerCase().replace(/^www\./, '');
+    const parts = host.split('.');
+    return parts.slice(/\.(co|org|ac|gov)\.uk$/.test(host) ? -3 : -2).join('.');
+  } catch { return ''; }
 }
