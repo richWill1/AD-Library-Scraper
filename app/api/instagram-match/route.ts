@@ -5,7 +5,7 @@ import { websiteInstagram } from '@/lib/advertiser-discovery';
 import { LookupError, handlePattern, instagramProfile } from '@/lib/instagram-discovery';
 import { brandKey, candidateHandles, scopeOf, siteKey, splitBrand } from '@/lib/instagram-match';
 
-type Mapping = {handle: string; igId?: string; evidence?: string};
+type Mapping = {handle: string; igId?: string; evidence?: string; scope?: 'global' | 'regional'};
 const sites = new Map<string, {handles: string[]; expires: number}>();
 // Reads the brand's own homepage for the Instagram profiles it links to.
 async function siteHandles(host: string) {
@@ -49,7 +49,7 @@ export async function GET(request: Request) {
 
   const checks = new Set([...onSite, ...candidateHandles(name, host, category)]);
   // A regional confirmed account never hides the global one: offer it too.
-  if (confirmed && scopeOf(confirmed.handle, base).scope === 'regional') checks.add(base);
+  if (confirmed && confirmed.source !== 'curated' && scopeOf(confirmed.handle, base).scope === 'regional') checks.add(base);
   if (confirmed) checks.delete(confirmed.handle);
   let connection = '';
   const brandSite = siteKey(host);
@@ -92,7 +92,7 @@ export async function GET(request: Request) {
     }
   }
   return NextResponse.json({
-    page, confirmed: confirmed && {...confirmed, ...scopeOf(confirmed.handle, base)}, suggestions,
+    page, confirmed: confirmed && {...confirmed, ...(confirmed.scope ? {scope: confirmed.scope} : scopeOf(confirmed.handle, base))}, suggestions,
     ...(connection && {connection}),
   }, {headers: {'Cache-Control': 'private, max-age=300'}});
 }

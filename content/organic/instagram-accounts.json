@@ -1,5 +1,5 @@
 {
-  "_about": "Confirmed Meta advertiser to Instagram account mappings, shared with every visitor. Keyed by Facebook Page ID (pages) or official website host (hosts). Add an entry only when the brand's own website, Facebook Page or Instagram profile links the two. igId is the stable Instagram account ID returned by Business Discovery.",
+  "_about": "Confirmed Meta advertiser to Instagram account mappings, shared with every visitor. Keyed by Facebook Page ID (pages) or official website host (hosts). Add an entry only when the brand's own website, Facebook Page or Instagram profile links the two. igId is the stable Instagram account ID returned by Business Discovery. scope: set \"global\" when a brand's main account has a regional-looking username.",
   "pages": {
     "107666748486424": {
       "handle": "careco_mobility",
@@ -22,7 +22,8 @@
     },
     "180833751931315": {
       "handle": "hammonds_uk",
-      "evidence": "Confirmed by AdSnoop (Rich, 2 Dec 2026): Hammonds Furniture is @hammonds_uk"
+      "evidence": "Confirmed by AdSnoop (Rich, 2 Dec 2026): Hammonds Furniture is @hammonds_uk",
+      "scope": "global"
     }
   },
   "hosts": {
@@ -38,7 +39,8 @@
     },
     "hammonds-uk.com": {
       "handle": "hammonds_uk",
-      "evidence": "Confirmed by AdSnoop (Rich, 2 Dec 2026): Hammonds Furniture is @hammonds_uk"
+      "evidence": "Confirmed by AdSnoop (Rich, 2 Dec 2026): Hammonds Furniture is @hammonds_uk",
+      "scope": "global"
     }
   }
 }
