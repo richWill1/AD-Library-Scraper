@@ -356,80 +356,84 @@ body.has-tabs .loadbar{top:calc(var(--navh) + 62px)!important}
 .ms.ms-live.fade .ms-stage{opacity:0;transition:opacity .6s ease}.ms-stage{transition:opacity .6s ease}
 @media(max-width:660px){.ms-stage{grid-template-columns:1fr;gap:18px}.ms-ad{font-size:12.5px}.feature .ms-say{font-size:19px}}
 
-
-/* Loading bar: eyes ride the progress, a filmstrip fills as creatives land */
-.lb-rail{position:relative;padding-top:18px}
-.lb-rider{position:absolute;top:0;left:0;width:38px;height:22px;transform:translateX(-50%);transition:left .6s cubic-bezier(.2,.8,.2,1);filter:drop-shadow(0 2px 6px rgba(255,255,255,.9));pointer-events:none}
-.loadbar.indeterminate .lb-rider{animation:lbscan 2.2s ease-in-out infinite}
-@keyframes lbscan{0%,100%{left:4%}50%{left:96%}}
-.loadbar.complete .lb-rider{left:100%!important;animation:none}
-.loadbar-fill{position:relative;overflow:hidden}
-.loadbar-fill::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 0%,rgba(255,255,255,.65) 45%,transparent 70%);transform:translateX(-100%);animation:lbshine 1.6s ease-in-out infinite}
-.loadbar.complete .loadbar-fill::after{animation:none;opacity:0}
-@keyframes lbshine{to{transform:translateX(220%)}}
-.loadbar-row{align-items:flex-start!important;margin-top:10px!important}
-.lb-text{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;text-align:left}
-#loadbarText{font-size:13px;color:#1d1d1f;font-weight:500}
-#loadbarHint{font-size:12px;color:#86868b}
+/* Loading panel: real progress, facts as they arrive and openable previews */
+#loadbar.lp{position:relative;margin:6px 0 22px;padding:18px 20px 16px;border:1px solid #e5e5ea;border-radius:18px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.03),0 8px 24px rgba(0,0,0,.04)}
+#loadbar.lp[hidden]{display:none}
+.lp-head{display:flex;align-items:flex-start;gap:16px}
+.lp-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+#loadbarText{font-size:16px;font-weight:600;color:#1d1d1f;letter-spacing:-.015em;line-height:1.3}
+#loadbarHint{font-size:13px;color:#6e6e73;font-variant-numeric:tabular-nums}
 #loadbarHint:empty{display:none}
-.loadbar-row img.as-bar-eyes{display:none}
-.lb-strip{display:flex;gap:5px;margin-top:10px;overflow:hidden}
-.lb-strip:empty{display:none}
-.lb-slot{position:relative;flex:0 0 30px;height:30px;border-radius:7px;background:linear-gradient(90deg,#f0f0f3,#e7e7eb,#f0f0f3);background-size:200% 100%;animation:shimmer 1.3s linear infinite;overflow:hidden}
-.lb-slot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transform:scale(.6);transition:opacity .35s ease,transform .45s cubic-bezier(.2,1.4,.4,1)}
-.lb-slot.in{animation:none;background:#e7e7eb}
-.lb-slot.in img{opacity:1;transform:none}
-.lb-slot.in.vid::after{content:"▶";position:absolute;right:2px;bottom:1px;font-size:8px;color:#fff;text-shadow:0 0 3px rgba(0,0,0,.7)}
-.lb-slot.fail{animation:none;background:#f6e3e6}
-.loadbar.complete .lb-strip{opacity:.0;transition:opacity .6s ease .6s}
-@media(max-width:700px){.lb-slot{flex-basis:22px;height:22px;border-radius:5px}.lb-strip{gap:3px}}
-@media(prefers-reduced-motion:reduce){.loadbar.indeterminate .lb-rider{animation:none;left:50%}.loadbar-fill::after{display:none}}
+.lp-pct{font-size:22px;font-weight:600;letter-spacing:-.02em;color:#1d1d1f;font-variant-numeric:tabular-nums;line-height:1.1}
+.lp-pct:empty{display:none}
+.lp-all{flex:none;font:inherit;font-size:13px;font-weight:500;color:#0066cc;background:#f5f5f7;border:1px solid transparent;border-radius:99px;padding:7px 14px;cursor:pointer;transition:background .2s,border-color .2s}
+.lp-all:hover{background:#ebebf0}.lp-all:focus-visible{outline:2px solid #0071e3;outline-offset:2px}
+.lp-all[hidden]{display:none}
+.lp-track{position:relative;height:6px;margin:14px 0 0;border-radius:99px;background:#ececf0;overflow:hidden}
+.lp-fill{position:relative;height:100%;width:0;border-radius:inherit;background:#0071e3;transition:width .6s cubic-bezier(.2,.8,.2,1),background .4s}
+.lp-fill::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);transform:translateX(-100%);animation:lpshine 1.8s ease-in-out infinite}
+@keyframes lpshine{to{transform:translateX(100%)}}
+.lp.indeterminate .lp-fill{width:30%!important;animation:lpslide 1.4s ease-in-out infinite}
+@keyframes lpslide{0%{margin-left:-30%}100%{margin-left:100%}}
+.lp.complete .lp-fill{width:100%!important;background:#12a378}
+.lp.complete .lp-fill::after{display:none}
+.lp-facts{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.5fr) minmax(0,.9fr) minmax(0,1.2fr) minmax(0,1fr);gap:0;margin:16px 0 0;border-top:1px solid #f0f0f3}
+.lp-facts:empty{display:none}
+.lp-fact{min-width:0;padding:12px 14px 2px;border-left:1px solid #f0f0f3}
+.lp-fact:first-child{padding-left:0;border-left:0}
+.lp-fact dt{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#86868b;margin:0 0 4px}
+.lp-fact dd{margin:0;font-size:15px;font-weight:600;color:#1d1d1f;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lp-fact dd.wait{color:#aeaeb2;font-weight:500}
+.lp-fact small{display:block;margin-top:2px;font-size:12px;color:#86868b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lp-fact.fresh dd{animation:lpfresh .6s ease}
+@keyframes lpfresh{0%{color:#0071e3}100%{color:#1d1d1f}}
+.lp-mix{display:flex;height:4px;margin-top:7px;border-radius:99px;overflow:hidden;background:#f0f0f3;gap:2px}
+.lp-mix i{display:block;height:100%;transition:flex-grow .5s ease}
+.lp-mix .f-static{background:#0071e3}.lp-mix .f-video{background:#7a5af8}.lp-mix .f-carousel{background:#e8742c}.lp-mix .f-catalogue{background:#86868b}
+.lp-key{display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:4px;vertical-align:1px}
+.lp-shead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:16px 0 8px;font-size:12px;color:#86868b}
+.lp-shead strong{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#86868b}
+.lp-shead[hidden]{display:none}
+.lp-strip{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x proximity;padding:2px 2px 6px;margin:0 -2px;scrollbar-width:thin}
+.lp-strip:empty{display:none}
+.lp-thumb{position:relative;flex:0 0 52px;height:65px;border-radius:9px;border:0;padding:0;cursor:pointer;scroll-snap-align:start;overflow:hidden;background:linear-gradient(90deg,#f2f2f5,#e8e8ed,#f2f2f5);background-size:200% 100%;animation:shimmer 1.3s linear infinite;transition:transform .2s ease,box-shadow .2s ease}
+.lp-thumb:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.12)}
+.lp-thumb:focus-visible{outline:2px solid #0071e3;outline-offset:2px}
+.lp-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .4s ease}
+.lp-thumb.in{animation:none;background:#e8e8ed}
+.lp-thumb.in img{opacity:1}
+.lp-thumb .lp-badge{position:absolute;left:4px;bottom:4px;display:grid;place-items:center;width:16px;height:16px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:8px;line-height:1}
+.lp-thumb.fail{animation:none;background:#f5f5f7}
+.lp-thumb.fail::after{content:"No preview";position:absolute;inset:0;display:grid;place-items:center;font-size:9px;color:#aeaeb2;text-align:center;line-height:1.1;padding:2px}
+.lp-note{margin:8px 0 0;font-size:12px;color:#86868b}
+.lp-note:empty{display:none}
+.lp.complete .lp-strip,.lp.complete .lp-shead{opacity:.6;transition:opacity .4s}
+.lp-preview{display:grid;grid-template-columns:minmax(0,240px) 1fr;gap:20px;align-items:start}
+.lp-preview .lp-pmedia{border-radius:14px;overflow:hidden;background:#f5f5f7;aspect-ratio:4/5}
+.lp-preview .lp-pmedia img,.lp-preview .lp-pmedia video{display:block;width:100%;height:100%;object-fit:cover}
+.lp-preview .lp-pmedia.wait{display:grid;place-items:center;color:#86868b;font-size:13px}
+.lp-preview h3{margin:0 0 6px;font-size:18px;letter-spacing:-.015em}
+.lp-preview .adtext{margin:0 0 12px;color:#424245;font-size:14px;line-height:1.5;max-height:9em;overflow:auto}
+.lp-preview .lp-pacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+@media(max-width:700px){
+ #loadbar.lp{padding:14px 14px 12px;border-radius:16px}
+ .lp-head{flex-wrap:wrap;gap:10px}
+ #loadbarText{font-size:15px}
+ .lp-pct{font-size:18px}
+ .lp-text{flex:1 1 calc(100% - 80px)}
+ .lp-all{order:3;padding:6px 12px;font-size:12.5px}
+ .lp-fact dd{white-space:normal}
+ .lp-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .lp-fact{padding:10px 10px 4px 0;border-left:0}
+ .lp-fact:nth-child(n+3){border-top:1px solid #f0f0f3}
+ .lp-fact:nth-child(5){display:none}
+ .lp-thumb{flex-basis:44px;height:55px;border-radius:8px}
+ .lp-preview{grid-template-columns:1fr}
+ .lp-preview .lp-pmedia{max-width:210px}
+}
+@media(prefers-reduced-motion:reduce){.lp-fill::after,.lp-thumb,.lp.indeterminate .lp-fill,.lp-fact.fresh dd{animation:none!important}.lp-thumb:hover{transform:none}}
 
-/* Snoop dash: the game replaces the thin bar while creatives load */
-.loadbar.game{position:relative!important;top:auto!important;padding:16px 18px 14px;margin:6px 0 24px;border-radius:22px;background:linear-gradient(135deg,#fff6fa 0%,#fff8ef 30%,#f2fbf7 60%,#f1f5ff 100%);border:1px solid rgba(138,92,255,.14);box-shadow:0 14px 40px rgba(138,92,255,.10)}
-.loadbar.game .lb-rail{display:none}
-.lb-game{position:relative;height:130px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-.lb-game[hidden]{display:none}
-.lb-game canvas{display:block;width:100%;height:100%}
-.lb-game-top{position:absolute;left:12px;right:12px;top:4px;display:flex;justify-content:space-between;gap:10px;font-size:12px;font-weight:600;pointer-events:none}
-.lb-play{color:#8a5cff;animation:lbpulse 1.6s ease-in-out infinite}
-.lb-play:empty{display:none}
-.lb-score{color:#0b1734;background:rgba(255,255,255,.8);padding:3px 10px;border-radius:99px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
-.lb-score:empty{display:none}
-@keyframes lbpulse{0%,100%{opacity:.55}50%{opacity:1}}
-.loadbar.game #loadbarText{font-size:14px}
-@media(max-width:700px){.lb-game{height:116px}.loadbar.game{padding:12px 12px 10px}}
-/* The game card sits in normal flow: never offset by the sticky-bar rules */
-.loadbar.game,body.has-tabs .loadbar.game{position:relative!important;top:0!important}
 
-.lb-game-top{align-items:center}
-.lb-title{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:#0b1734;letter-spacing:-.01em}
-.lb-title small.lb-play{font-size:12px;font-weight:600;color:#8a5cff;animation:none;opacity:1}
-.lb-start{position:absolute;left:50%;top:50%;transform:translate(-50%,-62%);font:inherit;font-size:15px;font-weight:700;color:#fff;border:0;border-radius:99px;padding:11px 22px;cursor:pointer;background:linear-gradient(90deg,#ff4f81,#ff8a3d,#8a5cff);box-shadow:0 10px 26px rgba(138,92,255,.35);animation:lbstart 1.8s ease-in-out infinite}
-.lb-start:hover{filter:brightness(1.06)}
-.lb-game.playing .lb-start{display:none}
-@keyframes lbstart{0%,100%{transform:translate(-50%,-62%) scale(1)}50%{transform:translate(-50%,-62%) scale(1.05)}}
-@media(max-width:700px){.lb-title{font-size:13px}.lb-start{font-size:13px;padding:9px 16px}}
-.lb-game{height:auto!important;display:flex;flex-direction:column}
-.lb-game-top{position:static!important;order:-1;padding:0 2px 4px}
-.lb-game canvas{height:118px}
-.lb-start{top:calc(50% + 14px)}
-@media(max-width:700px){.lb-game canvas{height:104px}}
-/* Slimmer game card */
-.loadbar.game{padding:10px 14px 10px!important;margin:4px 0 18px!important;border-radius:18px!important}
-.lb-game canvas{height:100px!important}
-.lb-title{font-size:13.5px!important}
-.lb-score{font-size:11.5px;padding:2px 9px}
-.lb-start{font-size:13px!important;padding:8px 16px!important;top:calc(50% + 10px)!important}
-.loadbar.game #loadbarHint{display:none}
-.loadbar.game .loadbar-row{margin-top:4px!important}
-.loadbar.game #loadbarText{font-size:13px!important}
-.loadbar.game .lb-strip{margin-top:6px}
-.loadbar.game .lb-slot{flex-basis:22px;height:22px;border-radius:5px}
-@media(max-width:700px){.lb-game canvas{height:96px!important}}
-.lb-start{left:auto!important;right:2px!important;top:0!important;transform:none!important;animation:lbstart2 1.8s ease-in-out infinite!important;padding:6px 14px!important;font-size:12.5px!important}
-@keyframes lbstart2{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
-.lb-game-top{min-height:30px}
 .start.pick h3{font-size:22px;letter-spacing:-.02em;text-transform:none;color:#1d1d1f;margin:4px 0 6px}
 .pick-sub{margin:0 0 18px;color:#6e6e73;font-size:14px;max-width:680px}
 .vtick{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;background:#0866ff;color:#fff;font-size:9px;font-weight:800;vertical-align:1px}
@@ -724,7 +728,7 @@ body.has-tabs .loadbar{top:calc(var(--navh) + 62px)!important}
 /* Creative mix heading matches the other cards' labels */
 .mix-heading{min-height:0!important;margin-bottom:10px!important}
 .mix-heading h4{font-size:12px!important;font-weight:500!important;color:#6e6e73!important;letter-spacing:0!important}
-</style><style>.lb-game.story{cursor:default}.lb-game.story .lb-title{font-size:13px!important;font-weight:600;color:#1d1d1f}.lb-game.story .lb-story{transition:opacity .25s}.lb-game.story canvas{height:92px!important}</style><style>/* Compare 2: benchmark dashboard */
+</style><style>/* Compare 2: benchmark dashboard */
 .cmp2{gap:0;min-width:0;max-width:100%}
 #cards>div{min-width:0}
 .cmp2 .cmp-hint{margin:0 0 14px}
@@ -1238,13 +1242,8 @@ body.tracker-mode main#research{padding-top:8px!important}
 .ad-skel .ask-body{display:flex;flex-direction:column;gap:10px;padding:18px 20px 22px}
 .ad-skel .ask-body i{display:block;height:11px;border-radius:6px;background:#eff0f4}
 .ad-skel .ask-body i:first-child{height:14px;background:#e6e8ee}
-.loadbar.game{display:flex;flex-direction:column}
-.loadbar.game .loadbar-row{order:-1;margin:0 0 4px!important}
-.loadbar.game .lb-game-top{opacity:.85}
-#loadbar #loadbarText,.loadbar.game #loadbarText{font-size:15px!important;font-weight:650;color:#0b1734;letter-spacing:-.01em}
-.loadbar.game #loadbarHint{display:block}
 @media(max-width:480px){.ls-steps li:last-child{display:none}}
-@media(max-width:660px){.as-search-stage strong{font-size:18px}.as-search-stage small#as-stage-hint{font-size:13px}.ls-steps{font-size:11.5px;gap:6px 12px}#loadbar #loadbarText,.loadbar.game #loadbarText{font-size:14px!important}}
+@media(max-width:660px){.as-search-stage strong{font-size:18px}.as-search-stage small#as-stage-hint{font-size:13px}.ls-steps{font-size:11.5px;gap:6px 12px}}
 @media(prefers-reduced-motion:reduce){.ls-spin{animation-duration:2.4s}.ls-bar i{animation:none;width:100%;opacity:.5}.ad-skel .ask-img{animation:none}}
 </style><style>/* Remix this ad */
 .remixbtn{border:1px solid #d9d2f5;background:linear-gradient(180deg,#faf8ff,#f3effe);color:#5b3fd1;border-radius:100px;padding:7px 12px;font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer;transition:border-color .15s,background .15s,transform .1s}
@@ -1416,13 +1415,13 @@ body.has-brandtabs .viewtabs{margin-top:14px}
 <nav id="brandtabs" class="brandtabs" aria-label="Brand views" hidden></nav><div id="pinbar" class="pinbar" hidden></div><nav id="viewtabs" class="viewtabs" role="tablist" aria-label="Brand research views" hidden></nav><div id="error" class="errmsg" hidden></div><div id="feedback" class="live-info" role="status">Search an advertiser above. We'll show matching Facebook pages, then load its ad creatives when you select one.</div><div id="as-search-stage" class="as-search-stage" hidden role="status" aria-live="polite"><div class="ls-head"><span class="ls-spin" aria-hidden="true"></span><strong id="as-stage-query">Loading ads…</strong></div><div class="ls-bar" aria-hidden="true"><i></i></div><small id="as-stage-hint">Asking Meta’s Ad Library for every ad running in the UK.</small><ol class="ls-steps" aria-label="Loading steps"><li class="on"><b>1</b>Finding live ads</li><li><b>2</b>Loading ad previews</li><li><b>3</b>Ready to browse</li></ol><span class="ls-time" id="as-stage-time" aria-hidden="true"></span></div><div id="brands" class="adoption" hidden></div>
 <div class="brandstrip" id="metrics" hidden><div class="bs-stats"><div class="bs-item"><b id="metricAds">0</b><span id="metricAdsSub">distinct ads</span></div><div class="bs-item" id="bsSince"><b id="metricSince">—</b><span>oldest ad running since</span></div><div class="bs-item" id="bsNew"><b id="metricNew">0</b><span>launched this week</span></div></div><div class="bs-actions"><button class="bs-btn" data-action="follow" id="followBtn" aria-pressed="false"><span class="bs-star" aria-hidden="true">☆</span><span class="bs-label">Pin competitor</span></button><button class="bs-btn quiet" data-action="mybrand" id="mineBtn" aria-pressed="false" hidden><span aria-hidden="true">◎</span> <span class="bs-label">This is my brand</span></button><button class="bs-btn quiet" data-view="saved" id="savedBtn"><span aria-hidden="true">♥</span> Saved ideas <span id="metricSaved" class="bs-count">0</span></button></div></div>
 <div id="research-panel"><section id="organic-activity" hidden aria-label="Organic Activity"></section><section id="intel" class="intel" hidden aria-label="Advertiser intelligence"></section><div class="toolbar" id="toolbar" style="display:none"><div class="filters"><button class="filter active" data-filter="all">All ads</button><button class="filter" data-filter="video">Video</button><button class="filter" data-filter="static">Static</button><button class="filter" data-filter="carousel">Carousel</button><button class="filter" data-filter="catalogue">Catalogue</button></div><label class="sortwrap">Sort by <select id="sort"><option value="reach">Top UK reach</option><option value="longest">Longest running</option><option value="newest">Newest</option></select></label></div>
-<div id="loadbar" class="loadbar" hidden role="status" aria-live="polite"><div class="lb-rail"><div class="loadbar-track"><div class="loadbar-fill"></div></div><img class="lb-rider" id="loadbarRider" src="/brand/adsnoop-loader.svg" width="38" height="22" alt="" aria-hidden="true"></div><div class="lb-game story" id="loadbarGame" hidden><canvas aria-hidden="true"></canvas><div class="lb-game-top"><span class="lb-title"><span aria-hidden="true">👀</span> <span class="lb-story"></span></span></div></div><div class="loadbar-row"><div class="lb-text"><span id="loadbarText"></span><small id="loadbarHint"></small></div><button class="linkbutton" id="loadbarAll" data-action="revealall">Show all ads now</button></div><div class="lb-strip" id="loadbarStrip" aria-hidden="true"></div></div><div id="cards" class="cards"></div><div id="pager" class="live-pager"></div></div>
+<section id="loadbar" class="lp" hidden aria-label="Loading ads"><div class="lp-head"><div class="lp-text" role="status" aria-live="polite"><strong id="loadbarText"></strong><span id="loadbarHint"></span></div><span class="lp-pct" id="loadbarPct" aria-hidden="true"></span><button type="button" class="lp-all" id="loadbarAll" data-action="revealall">Show all ads now</button></div><div class="lp-track" aria-hidden="true"><div class="lp-fill" id="loadbarFill"></div></div><dl class="lp-facts" id="loadbarFacts"></dl><div class="lp-shead" id="loadbarShead" hidden><strong>Previews</strong><span>Select one to open it</span></div><div class="lp-strip" id="loadbarStrip"></div><p class="lp-note" id="loadbarNote"></p></section><div id="cards" class="cards"></div><div id="pager" class="live-pager"></div></div>
 </div></main>
 <section class="feature" id="feature"><div class="wrap featurein"><div><p class="eyebrow">Ad copy analysis</p><h2>Messaging intelligence.</h2><p><strong class="mi-q">What themes keep coming up?</strong> Get a quick overview of repeated language across the ads currently loaded. These are text-based estimates, not measured performance.</p><p class="ms-say" aria-hidden="true">We read every ad, spot the phrases doing the work and sort them into themes.</p><div class="featuretags"><span>Creative hooks</span><span>Benefits</span><span>Offers</span><span>Proof points</span></div></div><div class="featurepanel ms"><div class="ms-head"><p class="eyebrow">Messaging breakdown</p><span class="ms-tag">Example</span></div><p class="sr-only">Example: AdSnoop reads the copy in each ad and groups repeated language into creative hooks, benefits, offers and proof points.</p><div class="ms-stage" aria-hidden="true"><ul class="ms-ads"><li class="ms-ad" data-t="0"><span class="ms-src">Ad 1</span><span class="ms-copy"><mark>Stop scrolling.</mark> Your skin will thank you.</span></li><li class="ms-ad" data-t="2"><span class="ms-src">Ad 2</span><span class="ms-copy"><mark>Free next-day delivery</mark> on every order</span></li><li class="ms-ad" data-t="3"><span class="ms-src">Ad 3</span><span class="ms-copy"><mark>Rated 4.8 by 12,000</mark> happy customers</span></li><li class="ms-ad" data-t="1"><span class="ms-src">Ad 4</span><span class="ms-copy">Energy that <mark>lasts all day</mark>, no crash</span></li></ul><ul class="ms-themes"><li style="--c:#5fd4c4;--v:.72"><span class="ms-name">Creative hooks</span><span class="ms-val" data-v="72">72%</span><i class="ms-bar"><i></i></i></li><li style="--c:#b48cff;--v:.58"><span class="ms-name">Benefits</span><span class="ms-val" data-v="58">58%</span><i class="ms-bar"><i></i></i></li><li style="--c:#ff8a6b;--v:.46"><span class="ms-name">Offers</span><span class="ms-val" data-v="46">46%</span><i class="ms-bar"><i></i></i></li><li style="--c:#ff7eb6;--v:.34"><span class="ms-name">Proof points</span><span class="ms-val" data-v="34">34%</span><i class="ms-bar"><i></i></i></li></ul></div><p class="ms-cap">Choose an advertiser to analyse messaging themes.</p></div></div></section>
 <section id="radarDemo" class="trk-home-demo" aria-label="Try the competitor radar" hidden></section><style>.learn{background:#05071a;color:#f5f5f7;padding:clamp(56px,7vw,96px) 0;border-top:1px solid rgba(255,255,255,.06)}.learn .eyebrow{color:#9b9bb0}.learn h2{color:#fff;max-width:16ch}.learn-lede{color:#b9b9c8;font-size:17px;line-height:1.55;max-width:60ch;margin:0 0 34px}.learn-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;list-style:none;padding:0;margin:0 0 56px;counter-reset:s}.learn-steps li{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:22px;counter-increment:s}.learn-steps li::before{content:counter(s);display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#2a2550;color:#d6ccff;font-weight:600;font-size:13px;margin-bottom:14px}.learn-steps h3{font-size:17px;margin:0 0 6px;color:#fff;letter-spacing:-.01em}.learn-steps p{margin:0;color:#b9b9c8;font-size:14.5px;line-height:1.55}.learn-h3{font-size:22px;color:#fff;margin:0 0 16px;letter-spacing:-.02em}.learn-guides{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:0 0 56px}.learn-guides a{display:flex;flex-direction:column;gap:10px;padding:20px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);color:#fff;text-decoration:none;font-weight:600;font-size:15.5px;line-height:1.35;transition:border-color .2s,background .2s}.learn-guides a:hover,.learn-guides a:focus-visible{border-color:rgba(180,140,255,.55);background:rgba(180,140,255,.07)}.learn-guides span{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#a993ff;font-weight:600}.learn-faq{max-width:820px}.learn-faq details{border-top:1px solid rgba(255,255,255,.1)}.learn-faq details:last-child{border-bottom:1px solid rgba(255,255,255,.1)}.learn-faq summary{cursor:pointer;list-style:none;padding:18px 34px 18px 0;font-weight:600;font-size:16.5px;color:#fff;position:relative}.learn-faq summary::-webkit-details-marker{display:none}.learn-faq summary::after{content:"+";position:absolute;right:4px;top:14px;font-size:22px;font-weight:400;color:#a993ff;transition:transform .2s}.learn-faq details[open] summary::after{transform:rotate(45deg)}.learn-faq p{margin:0 0 20px;color:#b9b9c8;font-size:15px;line-height:1.6;max-width:70ch}@media(max-width:900px){.learn-steps{grid-template-columns:1fr}.learn-guides{grid-template-columns:1fr 1fr}}@media(max-width:560px){.learn-guides{grid-template-columns:1fr}.learn-lede{font-size:16px}}</style><section class="learn" id="learn" aria-labelledby="learn-title"><div class="wrap"><p class="eyebrow">How AdSnoop works</p><h2 id="learn-title">Competitor ad research, without the scrolling.</h2><p class="learn-lede">AdSnoop turns the public ad libraries into something you can actually research with. Find the brands you compete with, see every ad they’re running in the UK, and spot what they keep testing. We start with Facebook and Instagram.</p><ol class="learn-steps"><li><h3>Search a brand or website</h3><p>Type a competitor’s name or web address. AdSnoop finds the right Facebook Page, even when the Page name doesn’t match the brand.</p></li><li><h3>See every live ad, organised</h3><p>Duplicates are grouped into distinct creatives. Sort by UK reach, longest running or newest, and filter by video, static or carousel.</p></li><li><h3>Turn it into tests</h3><p>Read the messaging themes, save the ideas worth trying and track your competitors so new launches don’t pass you by.</p></li></ol><h3 class="learn-h3">Guides and examples</h3><div class="learn-guides"><a href="/insights/how-to-analyse-competitors-facebook-instagram-ads"><span>Guide</span>How to analyse your competitors’ Facebook and Instagram ads</a><a href="/insights/how-often-to-refresh-meta-ad-creatives"><span>Guide</span>How often to refresh your ad creatives</a><a href="/angles"><span>Angles</span>Creative angles worth testing, with UK examples</a><a href="/christmas-ads"><span>Seasonal</span>UK Christmas ads running right now</a></div><h3 class="learn-h3">Questions marketers ask</h3><div class="learn-faq"><details><summary>What is AdSnoop?</summary><p>AdSnoop is an ad research tool for UK marketers. Search any brand or website to see the ads it is running right now on Facebook and Instagram, grouped into distinct creatives, with formats, launch timing, Meta’s UK reach estimates and the messaging themes they lean on.</p></details><details><summary>Is AdSnoop free?</summary><p>Yes. Searching advertisers and browsing their live ads is free, with no account needed. A free account adds My competitors, where you can track your own brand against up to five competitors.</p></details><details><summary>How is AdSnoop different from the Meta Ad Library?</summary><p>AdSnoop uses the same public data, but organises it for research. Duplicate ads are grouped into distinct creatives, you can sort by UK reach or by how long an ad has run, filter by video, static or carousel, see the messaging themes across a brand’s ads and save the ideas worth testing.</p></details><details><summary>Can I see a competitor’s ad spend or results?</summary><p>No. Meta doesn’t publish spend, conversions or performance for commercial ads in the UK, so no honest tool can show them. AdSnoop shows the signals that are public: Meta’s UK reach estimates, how long each ad has been running and how often a brand launches new creative.</p></details><details><summary>Which countries does AdSnoop cover?</summary><p>AdSnoop focuses on ads shown in the United Kingdom. You can widen the search to the UK and EU from the coverage menu.</p></details><details><summary>Is AdSnoop affiliated with Meta?</summary><p>No. AdSnoop is independent. Ad data comes from Meta’s public Ad Library.</p></details></div></div></section><footer class="foot space-foot" data-space="footer"><div class="space-bg" aria-hidden="true"><canvas class="space-canvas"></canvas><div class="foot-glow"></div></div><div class="footin"><div class="foot-brand"><img src="/brand/adsnoop-wordmark-light.svg" alt="AdSnoop" width="132" height="34"><p>See what your competitors are putting out there.</p></div><nav class="foot-links" aria-label="Footer"><button data-view="discover">Discover</button><button data-view="saved">Saved ideas</button><a href="/my-competitors">My competitors</a><a href="/seasonal">Seasonal</a><a href="/christmas-ads">Christmas ads</a><a href="/black-friday-ads">Black Friday ads</a><a href="/meta-updates">Meta ads updates</a><a href="/insights">Insights</a><a href="/angles">Angles</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><button type="button" id="analytics-settings" hidden>Analytics settings</button><a href="#top" data-scrolltop>Back to top ↑</a></nav><p class="foot-note">Data from Meta’s public Ad Library. Not affiliated with Meta. UK reach figures are Meta’s own estimates. Spend, conversions and verified creative performance aren’t available for commercial ads. Previews depend on the source media collector, and format and funnel labels may be inferred.</p></div></footer>
 <div id="modalOverlay" class="overlay"><div role="dialog" aria-modal="true" aria-labelledby="modalTitle" class="modal"><div class="modalhead"><div><p class="eyebrow">Creative research</p><h2 id="modalTitle"></h2></div><button class="close" id="closeModal" aria-label="Close details">×</button></div><div id="modalContent"></div></div></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div><div id="comparisonBar" class="cmpbar"><span id="compareCount">0 of 3 selected</span><button class="pill sm" id="compareOpen">Compare ads</button><button class="square" id="compareClear" aria-label="Clear comparison" style="background:#333338;color:white;border-color:#555">×</button></div>
-<script src="/brand/eyes-interaction.js" defer></script><script src="/brand/hero-space.js" defer></script><script src="/brand/messaging-story.js" defer></script><script src="/brand/loadstory.js"></script><script src="/live/spend.js?v=30d" defer></script><script src="/live/compare.js?v=workspaces" defer></script><script src="/live/organic.js" defer></script><script src="/live/organic-activity.js?v=brandtabs1" defer></script><script src="/live/workspaces.js?v=brandtabs1" defer></script><script src="/live/app.js?v=brandtabs1" defer></script><aside id="analytics-choice" aria-labelledby="analytics-heading" hidden style="position:fixed;bottom:12px;left:12px;z-index:9999;width:min(390px,calc(100% - 24px));background:white;color:#222;border:1px solid #bbb;border-radius:12px;padding:16px;box-shadow:0 4px 20px #0002;font-size:14px">
+<script src="/brand/eyes-interaction.js" defer></script><script src="/brand/hero-space.js" defer></script><script src="/brand/messaging-story.js" defer></script><script src="/live/spend.js?v=30d" defer></script><script src="/live/compare.js?v=workspaces" defer></script><script src="/live/organic.js" defer></script><script src="/live/organic-activity.js?v=brandtabs1" defer></script><script src="/live/workspaces.js?v=brandtabs1" defer></script><script src="/live/app.js?v=loadpanel1" defer></script><aside id="analytics-choice" aria-labelledby="analytics-heading" hidden style="position:fixed;bottom:12px;left:12px;z-index:9999;width:min(390px,calc(100% - 24px));background:white;color:#222;border:1px solid #bbb;border-radius:12px;padding:16px;box-shadow:0 4px 20px #0002;font-size:14px">
 <strong id="analytics-heading">Analytics cookies</strong>
 <p>With your permission, AdSnoop uses Google Analytics cookies to measure page visits and interactions. You can change your choice in the footer. <a style="text-decoration:underline" href="https://policies.google.com/technologies/partner-sites">How Google uses this data</a></p>
 <button class="ghost" type="button" id="analytics-decline">Decline</button> <button class="ghost" type="button" id="analytics-allow">Allow analytics</button>
