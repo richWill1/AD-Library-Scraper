@@ -574,7 +574,7 @@ function renderCards(){
   if(brandLookups.get(state.page)==="loading"){
    organicPanel.dataset.brand="";organicPanel.innerHTML='<p role="status">Checking for a linked Instagram account…</p>';return;
   }
-  window.renderOrganicActivity(organicPanel,state.brand,state.page,state.identity?.website,state.identity?.instagramHandle,workspaces.read().subsection);return}
+  window.renderOrganicActivity(organicPanel,state.brand,state.page,state.identity?.website,state.identity?.instagramHandle,workspaces.read().subsection,auth.userId);return}
  if(intel&&state.rows.length){setBar("hide");renderPinbar();return}
  const all=state.view==="discover"||state.view==="saved"?shownRows():[],rows=all.slice(0,state.limit),hidden=all.length-rows.length;
  if(state.view==="insights"&&state.rows.length){setBar("hide");$("cards").innerHTML='<div style="grid-column:1/-1">'+messagingView()+'</div>';hydrateThumbs();$("pager").innerHTML="";$("toolbar").style.display="none";renderPinbar();return}
@@ -976,7 +976,7 @@ async function onAuthChange(user){
  const wasIn=auth.signedIn;auth.userId=id;auth.signedIn=!!id;account.user=id?{id,email:user.primaryEmailAddress?.emailAddress||""}:null;
  if(id){await pullAccount();applyIntent()}
  else if(wasIn){prefStore.write(TRACK_KEY,null);cmp.data.clear()} // signed out: don't leave brands on a shared device
- renderAccountUI();renderPinbar();if(TRACKER||state.view==="discover")renderCards();
+ renderAccountUI();renderPinbar();if(TRACKER||state.view==="discover"||state.view==="organic")renderCards();
 }
 async function pullAccount(){
  auth.pulling=true;
