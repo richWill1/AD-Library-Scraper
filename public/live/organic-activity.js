@@ -27,10 +27,10 @@
     pending.set(handle, job);
     return job;
   }
-  function readMatch(page, brand, website) {
-    const key = [page, brand, website || ''].join('|');
+  function readMatch(page, brand, website, category) {
+    const key = [page, brand, website || '', category || ''].join('|');
     if (matches.has(key)) return matches.get(key);
-    const job = fetch('/api/instagram-match?' + new URLSearchParams({page, name: brand, ...(website && {website})}), {signal: AbortSignal.timeout(20000)})
+    const job = fetch('/api/instagram-match?' + new URLSearchParams({page, name: brand, ...(website && {website}), ...(category && {category})}), {signal: AbortSignal.timeout(20000)})
       .then(response => response.ok ? response.json() : null).catch(() => null);
     if (matches.size >= 20) matches.delete(matches.keys().next().value);
     matches.set(key, job);
@@ -313,7 +313,7 @@
     return card;
   }
 
-  window.renderOrganicActivity = (panel, brand, page, website, officialHandle, section, userId = '') => {
+  window.renderOrganicActivity = (panel, brand, page, website, officialHandle, section, userId = '', category = '') => {
     selectedSection = section;
     const accountKey = JSON.stringify([userId, page]);
     const key = [accountKey, brand, website, officialHandle, section].join('|');
@@ -345,7 +345,7 @@
 
     const status = node('div', null, 'oa-status'); status.setAttribute('role', 'status');
     const results = node('div', null, 'oa-results');
-    panel.append(bar, change, status, results);
+    panel.append(bar, status, change, results);
 
     const setChange = open => {
       change.hidden = !open;
@@ -398,7 +398,12 @@
         if (detail) text.append(node('small', detail));
         button.append(text);
         const scope = scopeLabel(item);
-        if (scope) button.append(node('span', scope, 'oa-tag' + (item.scope === 'regional' ? ' oa-tag-region' : '')));
+        const tags = node('span', null, 'oa-tags');
+        if (scope) tags.append(node('span', scope, 'oa-tag' + (item.scope === 'regional' ? ' oa-tag-region' : '')));
+        if (item.linksSite) tags.append(node('span', 'Links to their website', 'oa-tag oa-tag-user'));
+        else if (item.onSite) tags.append(node('span', 'On their website', 'oa-tag oa-tag-user'));
+        if (item.nameMatches === false && !item.linksSite && !item.onSite) tags.append(node('span', 'Different name', 'oa-tag oa-tag-warn'));
+        if (tags.childElementCount) button.append(tags);
         button.setAttribute('aria-label', 'Use @' + item.handle + (scope ? ', ' + scope.replace(' · ', ' ') + ' profile' : ''));
         button.onclick = () => choose({handle: item.handle, igId: item.igId, scope: item.scope, region: item.region}, 'suggestion');
         grid.append(button);
@@ -446,8 +451,8 @@
       const suggestions = match?.suggestions || [];
       status.replaceChildren();
       if (suggestions.length) {
-        status.append(node('p', 'We found possible Instagram profiles for ' + brand + ', but nothing confirms which one is theirs. Choose the right profile below.'));
-        renderSuggestions(suggestions, 'Possible profiles. Name matches need your confirmation.');
+        status.append(node('p', 'We couldn’t confirm the Instagram profile for ' + brand + '. These existing profiles might be theirs: choose the right one, or enter their @handle.'));
+        renderSuggestions(suggestions, 'Possible Instagram profiles for ' + brand);
       } else if (match?.connection && ['renewal', 'permission', 'setup'].includes(match.connection)) {
         status.append(unavailableNotice());
       } else {
@@ -610,7 +615,7 @@
       // A person's own choice loads straight away; the trusted match arrives
       // alongside it for the reset option and suggestions.
       if (override) { active = {...override, ...scopeOfLocal(override.handle), source: 'user'}; void load(); }
-      match = await readMatch(page, brand, website);
+      match = await readMatch(page, brand, website, category);
       if (!alive()) return;
       if (!match) {
         // Match service unreachable: fall back to the website link advertiser search found.
