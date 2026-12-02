@@ -23,3 +23,7 @@ References:
 ## Blocker and next action
 
 Need authenticated access to the Meta developer app and an authorised professional source account to run live discovery. Once an unmanaged brand returns genuine data, wire the proven fields into the standalone Organic Activity tab on preview. Keep Facebook independent so pending approval cannot block Instagram. Use on-demand loading, bounded server caching, rate limits, pagination and platform/post ID deduplication. Compute 30-day posting rates only when pagination covers the full interval. Treat missing values separately from zero. Label visible engagement as potentially including paid promotion.
+
+## Live verification — 2 December 2026
+
+Meta Graph API Explorer v27.0 confirmed the AdSnoop Page is linked to @getadsnoop. AdSnoop Organic used that professional account as the source for a live Gymshark Business Discovery request. Meta returned the profile username, follower and media counts and three recent posts with timestamps, media types, likes and comments. The sample included two carousels and a video. This clears the first independent-brand data gate. Server-side credential setup, the preview tab, the wider brand test matrix and Facebook public access are still pending.
