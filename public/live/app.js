@@ -2023,13 +2023,31 @@ function nameScore(term,name){
 }
 // Advertisers you have searched and well-known UK brands outrank arbitrary pages.
 const sourceRank={history:4,known:3,popular:3,meta:1};
+function closeBrandSpelling(a,b){
+ if(a.length<4||Math.abs(a.length-b.length)>1)return false;
+ if(a.length===b.length){
+  const differences=[];
+  for(let i=0;i<a.length;i++)if(a[i]!==b[i])differences.push(i);
+  if(differences.length===1)return true;
+  const [first,second]=differences;
+  return differences.length===2&&second===first+1&&a[first]===b[second]&&a[second]===b[first];
+ }
+ const [shorter,longer]=a.length<b.length?[a,b]:[b,a];
+ let i=0;
+ while(i<shorter.length&&shorter[i]===longer[i])i++;
+ return shorter.slice(i)===longer.slice(i+1);
+}
 function suggestRank(term,list){
- const best=new Map();
+ const best=new Map(), query=canonicalName(term);
  for(const s of list){
-  const score=Math.max(nameScore(term,s.name),s.source==="directory"?Math.min(5,Math.max(0,Number(s.score)||0)):0);if(!score)continue;
-  const key=canonicalName(s.name),cur=best.get(key),item={...s,score};
+  const names=[s.name,...(Array.isArray(s.aliases)?s.aliases:[])];
+  const exactOrPrefix=Math.max(...names.map(name=>nameScore(term,name)));
+  const close=!exactOrPrefix&&["popular","known"].includes(s.source)&&names.some(name=>closeBrandSpelling(query,canonicalName(name)));
+  const score=exactOrPrefix*2||(close?3:s.source==="directory"?Math.min(1,Math.max(0,Number(s.score)||0)):0);
+  if(!score)continue;
+  const key=canonicalName(s.name),cur=best.get(key),item={...s,score,close};
   // One row per advertiser name; prefer an entry that already has a Page ID.
-  if(!cur||(!cur.id&&item.id)||(Boolean(cur.id)===Boolean(item.id)&&(sourceRank[item.source]||0)>(sourceRank[cur.source]||0)))best.set(key,cur&&!item.count?{...item,count:cur.count}:item);
+  if(!cur||item.score>cur.score||(item.score===cur.score&&((!cur.id&&item.id)||(Boolean(cur.id)===Boolean(item.id)&&(sourceRank[item.source]||0)>(sourceRank[cur.source]||0)))))best.set(key,cur&&!item.count?{...item,count:cur.count}:item);
  }
  return [...best.values()].sort((a,b)=>b.score-a.score||(sourceRank[b.source]||0)-(sourceRank[a.source]||0)||(b.count||0)-(a.count||0)||a.name.localeCompare(b.name)).slice(0,7);
 }
@@ -2040,7 +2058,7 @@ function localSuggestions(term){
  if(canonicalName(term).length<2)return [];
  return [
   ...readHistory().map(h=>({...h,source:"history"})),
-  ...knownPages.map(p=>({id:p.id,name:p.name,count:0,source:"known"})),
+  ...knownPages.map(p=>({id:p.id,name:p.name,count:0,source:"known",aliases:p.aliases})),
   ...(()=>{const ids=pageIds();return ukBrands.map(n=>({id:ids[canonicalName(n)]||"",name:n,count:0,source:"popular"}))})()
  ];
 }
@@ -2052,7 +2070,7 @@ function renderSuggest(state_){
  box.hidden=false;input.setAttribute("aria-expanded","true");
  const head=state_==="loading"?'<li class="sg-status"><span class="sg-dots"><i></i><i></i><i></i></span>Finding advertisers…</li>':state_==="empty"?'<li class="sg-status">No advertisers found yet. Press Enter to look up “'+esc(suggest.term)+'”.</li>':state_==="limited"?'<li class="sg-status">Keep typing, or press Enter to search.</li>':"";
  const firstCat=suggest.items.findIndex(x=>x.source==="category");
- box.innerHTML=head+suggest.items.map((s,i)=>(i===firstCat?'<li class="sg-group" role="presentation">Advertisers running ads about “'+esc(suggest.term)+'”</li>':'')+(s.phrase?'<li role="option" id="sg-'+i+'" class="sg-item sg-phrase'+(i===suggest.active?' active':'')+'" aria-selected="'+(i===suggest.active)+'" data-sg="'+i+'"><span class="sg-text"><strong>🔍 '+esc(s.name)+'</strong><small>Narrower search</small></span></li>':s.all?'<li role="option" id="sg-'+i+'" class="sg-item sg-all'+(i===suggest.active?' active':'')+'" aria-selected="'+(i===suggest.active)+'" data-sg="'+i+'"><span class="sg-text"><strong>See all advertisers running ads about “'+esc(s.name)+'” →</strong></span></li>':'<li role="option" id="sg-'+i+'" class="sg-item'+(i===suggest.active?' active':'')+'" aria-selected="'+(i===suggest.active)+'" data-sg="'+i+'">'+logoHTML(s.id,s.name,"md sg-logo")+'<span class="sg-text"><strong>'+esc(s.name)+'</strong><small>'+(s.source==="category"?s.count+" ad"+(s.count===1?"":"s")+" about it"+(s.reach?" · UK reach "+compactNumber(s.reach):""):s.source==="history"?'Searched before':s.source==="known"?'Verified advertiser':s.source==="popular"?'Popular UK advertiser':s.count?s.count+(s.count>=100?"+":"")+" ads seen":"Advertiser directory")+'</small></span><span class="sg-go">↗</span></li>')).join("");
+ box.innerHTML=head+suggest.items.map((s,i)=>(i===firstCat?'<li class="sg-group" role="presentation">Advertisers running ads about “'+esc(suggest.term)+'”</li>':'')+(s.phrase?'<li role="option" id="sg-'+i+'" class="sg-item sg-phrase'+(i===suggest.active?' active':'')+'" aria-selected="'+(i===suggest.active)+'" data-sg="'+i+'"><span class="sg-text"><strong>🔍 '+esc(s.name)+'</strong><small>Narrower search</small></span></li>':s.all?'<li role="option" id="sg-'+i+'" class="sg-item sg-all'+(i===suggest.active?' active':'')+'" aria-selected="'+(i===suggest.active)+'" data-sg="'+i+'"><span class="sg-text"><strong>See all advertisers running ads about “'+esc(s.name)+'” →</strong></span></li>':'<li role="option" id="sg-'+i+'" class="sg-item'+(i===suggest.active?' active':'')+'" aria-selected="'+(i===suggest.active)+'" data-sg="'+i+'">'+logoHTML(s.id,s.name,"md sg-logo")+'<span class="sg-text"><strong>'+esc(s.name)+'</strong><small>'+(s.source==="category"?s.count+" ad"+(s.count===1?"":"s")+" about it"+(s.reach?" · UK reach "+compactNumber(s.reach):""):s.close?'Close spelling match':s.source==="history"?'Searched before':s.source==="known"?'Verified advertiser':s.source==="popular"?'Popular UK advertiser':s.count?s.count+(s.count>=100?"+":"")+" ads seen":"Advertiser directory")+'</small></span><span class="sg-go">↗</span></li>')).join("");
  input.setAttribute("aria-activedescendant",suggest.active>=0?"sg-"+suggest.active:"");
 }
 async function fetchSuggestions(term){
