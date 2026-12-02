@@ -44,6 +44,10 @@ export async function GET(request: Request) {
     return NextResponse.json(await work);
   } catch (error) {
     if (error instanceof OrganicError && error.status === 404) return NextResponse.json({error:error.message},{status:404});
+    if (error instanceof OrganicError && error.status === 403) {
+      const expired = error.message.includes('expired');
+      return NextResponse.json({error:expired?'The Meta connection needs renewal.':'The Meta connection lacks permission to read this Instagram feed.'},{status:503});
+    }
     const rateLimited = error instanceof OrganicError && error.status === 429;
     return NextResponse.json({error:rateLimited?'Meta is limiting organic requests. Try again shortly.':'Meta could not load this Instagram feed. Check the username or try again shortly.'},{status:rateLimited?429:502});
   }

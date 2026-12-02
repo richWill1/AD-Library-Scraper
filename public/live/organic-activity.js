@@ -86,8 +86,23 @@
           visible.sort((a,b)=>(sort.value==='engagement'?engagement(b)-engagement(a):0)||Date.parse(b.timestamp)-Date.parse(a.timestamp));
           grid.replaceChildren(...visible.map(post=>{
             const card=node('article');
-            if(https(post.media_url)&&post.media_type!=='VIDEO'){
-              const image=node('img'); image.src=post.media_url; image.alt=''; image.loading='lazy'; image.referrerPolicy='no-referrer'; card.append(image);
+            if(https(post.media_url)){
+              const isVideo=post.media_type==='VIDEO';
+              const media=node(isVideo?'video':'img');
+              if(isVideo){
+                media.controls=true; media.preload='none'; media.playsInline=true;
+                media.setAttribute('aria-label','Instagram video');
+              }else{
+                media.alt=''; media.loading='lazy'; media.referrerPolicy='no-referrer';
+              }
+              media.addEventListener('error',()=>{
+                const original=https(post.permalink)?' Open the original on Instagram.':'';
+                media.replaceWith(node('p','Preview unavailable.'+original));
+              },{once:true});
+              media.src=post.media_url;
+              card.append(media);
+            }else{
+              card.append(node('p','Preview unavailable from Instagram.'));
             }
             card.append(node('strong',(format[post.media_type]||'Post')+' · '+date(post.timestamp)));
             if(post.caption)card.append(node('p',post.caption));
@@ -98,7 +113,7 @@
           if(!visible.length)grid.append(node('p','No posts to show.'));
         }
         filter.onchange=render;sort.onchange=render;render();
-      }catch(error){settings.open=true;status.textContent=automatic?'Could not match '+brand+' automatically. Check the Instagram username and try again.':(error.message||'Instagram posts could not be loaded.');}
+      }catch(error){settings.open=true;status.textContent=automatic&&!error.message?.includes('Meta connection')?'Could not match '+brand+' automatically. Check the Instagram username and try again.':(error.message||'Instagram posts could not be loaded.');}
       finally{submit.disabled=false;}
     }
     form.onsubmit=event=>{event.preventDefault();void load(false);};
