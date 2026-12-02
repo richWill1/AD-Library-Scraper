@@ -341,7 +341,7 @@ function showHeader(){
  $("compareCount").textContent=state.compare.size+" of 3 selected";
 }
 function skelCard(i){return '<div class="tile-skel ad-skel" aria-hidden="true" style="animation-delay:'+(i%3)*.15+'s"><div class="ask-img"><span class="ls-spin"></span>Loading ad…</div><div class="ask-body"><i style="width:45%"></i><i style="width:92%"></i><i style="width:78%"></i><i style="width:58%"></i></div></div>'}
-function loadingCards(){return Array.from({length:6},(_,i)=>skelCard(i)).join("")}
+function loadingCards(){return Array.from({length:8},(_,i)=>skelCard(i)).join("")}
 // Numbers count up the first time a brand loads, then update quietly.
 function countTo(el,to){
  if(!el)return;const key=state.page+"|"+state.view,prev=Number(el.dataset.v||0);
@@ -559,7 +559,7 @@ function card(a){
  const platforms=(a.platforms||[]).join(", ")||"Platform not reported";
  const format=a.format&&a.format!=="Unknown"?a.format:"Format to be verified";
  const isSaved=state.saved.has(a.id),isCompared=state.compare.has(a.id);
- return '<article class="adcard tile-hidden"><div class="live-visual" data-media="'+esc(a.id)+'" data-loaded="false">'+badges+'<span class="fmtbadge" data-fmt="'+esc(a.id)+'"></span><div class="creative-recovery"><span class="loadingring" aria-hidden="true"></span><strong>Preparing creative preview</strong><small>Loading only when this card is in view.</small></div></div><div class="adbody"><div class="admeta"><span class="adbrand">'+logoHTML(a.pageId,a.pageName||state.brand,"sm")+esc(a.pageName||state.brand||"Advertiser")+'</span>'+(a.format&&a.format!=="Unknown"?'<span class="tag">'+esc(a.format)+'</span>':'')+'</div><h3 class="adtitle">'+esc(a.title||"Ad creative")+'</h3><p class="adcopy adtext">'+esc(a.copy||"No copy provided by Meta.")+'</p><div class="metadata"><span>'+esc(formatDate(a.start))+'</span><span>'+esc(platforms)+'</span><span'+(gm&&gm.n>1&&gm.head&&!gm.open?' title="Sum of each ad\'s reach. People who saw more than one are counted more than once."':'')+'>'+esc(reachText)+'</span></div>'+ctaLineHTML(a.id)+'<div class="adbottom"><button class="linkbutton" data-action="detail" data-id="'+esc(a.id)+'">View ad details ↗</button><div class="smallactions"><button class="remixbtn" data-action="remix" data-id="'+esc(a.id)+'" data-rpage="'+esc(a.pageId||state.page||"")+'" data-name="'+esc(a.pageName||state.brand||"")+'" title="AI: a prompt to recreate this ad’s style, plus copy for your brand">✦ Remix</button><button class="square '+(isSaved?"on":"")+'" data-action="save" data-id="'+esc(a.id)+'" aria-label="'+(isSaved?"Remove saved ad":"Save ad")+'">'+(isSaved?"♥":"♡")+'</button><button class="square '+(isCompared?"on":"")+'" data-action="compare" data-id="'+esc(a.id)+'" aria-label="Compare ad">'+(isCompared?"✓":"⊕")+'</button></div></div></div></article>';
+ return '<article class="adcard tile-hidden"><div class="live-visual" data-media="'+esc(a.id)+'" data-loaded="false">'+badges+'<span class="fmtbadge" data-fmt="'+esc(a.id)+'"></span><div class="creative-recovery"><span class="loadingring" aria-hidden="true"></span><strong>Preparing creative preview</strong><small>Loading only when this card is in view.</small></div></div><div class="adbody"><div class="admeta"><span class="adbrand">'+logoHTML(a.pageId,a.pageName||state.brand,"sm")+esc(a.pageName||state.brand||"Advertiser")+'</span>'+(a.format&&a.format!=="Unknown"?'<span class="tag">'+esc(a.format)+'</span>':'')+'</div><h3 class="adtitle">'+esc(a.title||"Ad creative")+'</h3><p class="adcopy adtext">'+esc(a.copy||"No copy provided by Meta.")+'</p><div class="metadata"><span>'+esc(formatDate(a.start))+'</span><span>'+esc(platforms)+'</span><span'+(gm&&gm.n>1&&gm.head&&!gm.open?' title="Sum of each ad\'s reach. People who saw more than one are counted more than once."':'')+'>'+esc(reachText)+'</span></div>'+ctaLineHTML(a.id)+'<div class="adbottom"><button class="linkbutton" data-action="detail" data-id="'+esc(a.id)+'" title="View ad details">Ad details ↗</button><div class="smallactions"><button class="remixbtn" data-action="remix" data-id="'+esc(a.id)+'" data-rpage="'+esc(a.pageId||state.page||"")+'" data-name="'+esc(a.pageName||state.brand||"")+'" title="AI: a prompt to recreate this ad’s style, plus copy for your brand">✦ Remix</button><button class="square '+(isSaved?"on":"")+'" data-action="save" data-id="'+esc(a.id)+'" aria-label="'+(isSaved?"Remove saved ad":"Save ad")+'">'+(isSaved?"♥":"♡")+'</button><button class="square '+(isCompared?"on":"")+'" data-action="compare" data-id="'+esc(a.id)+'" aria-label="Compare ad">'+(isCompared?"✓":"⊕")+'</button></div></div></div></article>';
 }
 function renderCards(){
  updateWorkspaceLinks();
@@ -871,18 +871,20 @@ function updateReveal(instant=false){
  if(!tiles.length){$("pager").style.display="";if(!state.loading)setBar("hide");return}
  const ids=tiles.map(t=>t.querySelector("[data-media]").dataset.media);
  let k=0;while(k<ids.length&&tileResolved(ids[k]))k++;
- const upTo=k===ids.length?k:Math.floor(k/3)*3;
+ // Reveal whole rows, however many columns the grid has at this width.
+ const per=Math.max(1,getComputedStyle($("cards")).gridTemplateColumns.split(" ").filter(Boolean).length||3);
+ const upTo=k===ids.length?k:Math.floor(k/per)*per;
  let fresh=0;
  tiles.forEach((t,i)=>{
   if(i<upTo&&t.classList.contains("tile-hidden")){
    t.classList.remove("tile-hidden");
-   if(!instant){t.classList.add("tile-in");t.style.animationDelay=(fresh++%3)*90+"ms"}
+   if(!instant){t.classList.add("tile-in");t.style.animationDelay=(fresh++%per)*90+"ms"}
   }
  });
  const ready=ids.filter(id=>mediaCache.has(id)||mediaState.get(id)?.status==="failed").length;
  const complete=upTo===ids.length;
  // Placeholder row where the next three tiles will appear.
- if(!complete){const grid=$("cards");for(let i=0;i<Math.min(3,ids.length-upTo);i++)grid.insertAdjacentHTML("beforeend",skelCard(i))}
+ if(!complete){const grid=$("cards");for(let i=0;i<Math.min(per,ids.length-upTo);i++)grid.insertAdjacentHTML("beforeend",skelCard(i))}
  $("pager").style.display=complete?"":"none";
  if(complete&&ready===ids.length)setBar("done",ids.length,ids.length,ids);
  else if(complete)setBar("hide");
