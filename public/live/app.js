@@ -816,7 +816,9 @@ async function onAuthChange(user){
  const id=user?user.id:"";
  if(id===auth.userId)return;
  const wasIn=auth.signedIn;auth.userId=id;auth.signedIn=!!id;account.user=id?{id,email:user.primaryEmailAddress?.emailAddress||""}:null;
- if(TRACKER){window.mountOrganicContent?.(id,authToken);window.mountBrandCompare?.(id,authToken);}
+ // Paid & organic comparison and Organic content panels are hidden until they are designed properly.
+ const SHOW_RAW_PANELS=false;
+ if(TRACKER&&SHOW_RAW_PANELS){window.mountOrganicContent?.(id,authToken);window.mountBrandCompare?.(id,authToken);}
  if(id){await pullAccount();applyIntent()}
  else if(wasIn){prefStore.write(TRACK_KEY,null);cmp.data.clear()} // signed out: don't leave brands on a shared device
  renderAccountUI();renderPinbar();if(TRACKER||state.view==="discover")renderCards();
