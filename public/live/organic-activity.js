@@ -1,5 +1,6 @@
 (() => {
   const handles = new Map();
+  const brandKey = value => value.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
   const format = {IMAGE:'Image',VIDEO:'Video',CAROUSEL_ALBUM:'Carousel'};
   const number = n => Number.isFinite(n) ? n.toLocaleString('en-GB') : 'Unavailable';
   const date = d => new Date(d).toLocaleDateString('en-GB');
@@ -19,19 +20,20 @@
     input.placeholder='@username';
     input.required=true;
     input.maxLength=31;
-    input.value=handles.get(page)||'';
+    const suggested=brandKey(brand).slice(0,30);
+    const confirmed=handles.get(page);
+    input.value=confirmed||suggested;
     label.append(input);
     const submit=node('button','Load Instagram posts');
     submit.className='filter';
     form.append(label,submit);
-    const status=node('p','Enter the Instagram username for '+brand+'.');
+    const status=node('p','Check or change the Instagram username for '+brand+'.');
     status.setAttribute('role','status');
     const results=node('div');
     panel.append(form,status,results);
-    form.onsubmit=async event=>{
-      event.preventDefault();
+    async function load(automatic){
       const handle=input.value.trim();
-      handles.set(page,handle);
+      if(!handle)return;
       submit.disabled=true;
       status.textContent='Loading Instagram posts…';
       results.replaceChildren();
@@ -40,6 +42,11 @@
         const data=await response.json();
         if(!response.ok)throw Error(data.error);
         const p=data.profile;
+        if(automatic&&!confirmed&&brandKey(p.name||'')!==brandKey(brand)){
+          status.textContent='Found @'+p.username+'. Check the username and click Load Instagram posts to confirm.';
+          return;
+        }
+        handles.set(page,handle);
         status.textContent='Instagram · @'+p.username;
         results.append(node('h3',p.name||p.username),node('p',number(p.followers_count)+' followers · '+number(p.media_count)+' published posts'));
         const posts=data.posts.filter(post=>Number.isFinite(Date.parse(post.timestamp)));
@@ -74,8 +81,10 @@
           if(!visible.length)grid.append(node('p','No posts to show.'));
         }
         filter.onchange=render;sort.onchange=render;render();
-      }catch(error){status.textContent=error.message||'Instagram posts could not be loaded.';}
+      }catch(error){status.textContent=automatic?'Could not match '+brand+' automatically. Check the Instagram username and try again.':(error.message||'Instagram posts could not be loaded.');}
       finally{submit.disabled=false;}
-    };
+    }
+    form.onsubmit=event=>{event.preventDefault();void load(false);};
+    if(input.value)void load(true);
   };
 })();
