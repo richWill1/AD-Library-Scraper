@@ -15,8 +15,11 @@ export const brandKey = (value: string) => value.replaceAll('&', ' and ').normal
   .toLowerCase().replace(/[^a-z0-9]/g, '');
 
 // "Nike UK" -> {base: "nike", region: "UK"}
+// Page names are often the brand's domain ("boohoo.com", "AO.com").
+export const stripDomain = (name: string) => name.trim().replace(/\.(?:co\.uk|org\.uk|com|co|uk|net|org|ie|io|shop|store|eu)$/i, '');
+
 export function splitBrand(name: string) {
-  const words = name.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/[^a-z0-9&]+/).filter(Boolean);
+  const words = stripDomain(name).normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/[^a-z0-9&]+/).filter(Boolean);
   let region = '';
   while (words.length > 1 && REGIONS[words.at(-1)!]) region ||= REGIONS[words.pop()!];
   return {base: brandKey(words.join(' ')), region};

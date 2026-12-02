@@ -1,10 +1,21 @@
 import { NextResponse } from 'next/server';
 import mappings from '@/content/organic/instagram-accounts.json';
 import { directoryPage } from '@/lib/advertiser-directory';
+import { websiteInstagram } from '@/lib/advertiser-discovery';
 import { LookupError, handlePattern, instagramProfile } from '@/lib/instagram-discovery';
 import { candidateHandles, scopeOf, splitBrand } from '@/lib/instagram-match';
 
 type Mapping = {handle: string; igId?: string; evidence?: string};
+const sites = new Map<string, {handle?: string; expires: number}>();
+// Reads the brand's own homepage for a single linked Instagram profile.
+async function siteHandle(host: string) {
+  const hit = sites.get(host);
+  if (hit && hit.expires > Date.now()) return hit.handle;
+  const handle = await websiteInstagram(host).catch(() => undefined);
+  if (sites.size >= 500) sites.delete(sites.keys().next().value as string);
+  sites.set(host, {handle, expires: Date.now() + (handle ? 86400000 : 3600000)});
+  return handle;
+}
 const pages = mappings.pages as Record<string, Mapping>;
 const hosts = mappings.hosts as Record<string, Mapping>;
 
@@ -27,6 +38,10 @@ export async function GET(request: Request) {
     const record = await directoryPage(page).catch(() => null);
     const handle = record?.social?.instagramHandle?.toLowerCase();
     if (handle && handlePattern.test(handle)) confirmed = {handle, evidence: 'The brand’s official website links to @' + handle, source: 'website'};
+    else if (host) {
+      const linked = (await siteHandle(host))?.toLowerCase();
+      if (linked && handlePattern.test(linked)) confirmed = {handle: linked, evidence: host + ' links to @' + linked, source: 'website'};
+    }
   }
 
   const checks = new Set(candidateHandles(name));

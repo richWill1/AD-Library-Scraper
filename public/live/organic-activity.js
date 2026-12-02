@@ -430,7 +430,7 @@
 
     // Regional label for a handle the person typed, using the brand's base name.
     function scopeOfLocal(handle) {
-      const base = brand.replaceAll('&', ' and ').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
+      const base = brand.trim().replace(/\.(?:co\.uk|org\.uk|com|co|uk|net|org|ie|io|shop|store|eu)$/i, '').replaceAll('&', ' and ').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
         .replace(/\b(uk|gb|ireland|london|europe|usa|us)\b/g, '').replace(/[^a-z0-9]/g, '');
       const flat = handle.replace(/[._]/g, '');
       if (!base || !flat.startsWith(base)) return {};
@@ -624,6 +624,7 @@
       if (override) {
         if (override.handle === match.confirmed?.handle) active.source = match.confirmed.source;
         showIdentity(feeds.get(active.handle)?.data?.profile);
+        renderSuggestions(match.confirmed ? [match.confirmed, ...(match.suggestions || [])] : match.suggestions, 'Other possible profiles');
         return;
       }
       active = match.confirmed ? {...match.confirmed} : null;
