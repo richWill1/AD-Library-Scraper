@@ -526,6 +526,13 @@ async function readCap(res: Response) {
   return new TextDecoder('utf-8', {fatal: false}).decode(buf);
 }
 
+// The single Instagram profile an official website links to, if any.
+export async function websiteInstagram(host: string, request: typeof fetch = fetch) {
+  if (!publicHost(host)) return undefined;
+  const site = await fetchSite(host, request);
+  return site.html ? officialInstagram(site.html) : undefined;
+}
+
 async function fetchSite(host: string, request: typeof fetch): Promise<{reached: boolean; html: string; finalHost: string}> {
   let current = `https://${host}/`;
   for (let hop = 0; hop < 4; hop++) {
