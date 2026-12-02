@@ -1,4 +1,4 @@
-import {directorySearch, observePage} from '@/lib/advertiser-directory';
+import {directoryIdentity, directorySearch, observePage} from '@/lib/advertiser-directory';
 import {discoverTradingName, exactIdentity, resolvePageReference, safeAlias, type DiscoveryResult} from '@/lib/advertiser-discovery';
 import {getMetaCredential} from '@/lib/meta-token-store';
 import {facebookIdentity, brandQuery, knownAdvertisers} from '@/lib/brand-search';
@@ -21,6 +21,10 @@ export async function GET(req: NextRequest) {
   const reply = (body: object, status = 200) => NextResponse.json(body, {status, headers: {'Cache-Control': 'no-store'}});
   const identity = facebookIdentity(q);
   if (identity?.invalid) return reply({advertisers: [], status: 'not_found', message: 'Paste a Facebook Page profile link, @handle or numeric Page ID.'});
+  if (identity?.id && req.nextUrl.searchParams.get('identity') === '1') {
+    const match = await directoryIdentity(identity.id);
+    return reply({advertisers: match ? [match] : [], status: match ? 'resolved' : 'not_found'});
+  }
   if (identity?.id) return reply({advertisers: [{id: identity.id, name: 'Facebook Page ' + identity.id, evidence: 'Numeric Page ID from the link you pasted.', confidence: 'verified', activeAds: null}], resolved: true, status: 'resolved'});
   if (identity?.handle) {
     const handle = identity.handle;
@@ -71,7 +75,8 @@ export async function GET(req: NextRequest) {
   try { result = await work; } catch { result = {status: 'lookup_failed', resolved: false, advertisers: [], message: 'The lookup failed before a Page could be identified. This does not mean the advertiser has no ads.', code: 'LOOKUP_FAILED', source: 'none'}; }
   if (result.status !== 'lookup_failed') {
     for (const advertiser of result.advertisers) {
-      if (advertiser.confidence === 'verified' && /^\d{3,30}$/.test(advertiser.id)) observePage(advertiser.id, advertiser.name, [], safeAlias(q, advertiser), advertiser.category);
+      if (advertiser.confidence === 'verified' && /^\d{3,30}$/.test(advertiser.id)) observePage(advertiser.id, advertiser.name, [], safeAlias(q, advertiser), advertiser.category,
+        advertiser.website ? {website:advertiser.website,instagramHandle:advertiser.instagramHandle,verifiedAt:Date.now()} : undefined);
     }
   }
   if (found.size > 2000) found.delete(found.keys().next().value!);

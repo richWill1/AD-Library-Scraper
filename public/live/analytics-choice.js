@@ -15,11 +15,12 @@
     function gtag() { window.dataLayer.push(arguments); }
     gtag("consent", "default", { analytics_storage: "granted", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" });
     gtag("js", new Date());
-    gtag("config", measurementId, { allow_google_signals: false, allow_ad_personalization_signals: false });
+    gtag("config", measurementId, { send_page_view: window.adsnoopWorkspaces ? false : true, allow_google_signals: false, allow_ad_personalization_signals: false });
     const script = document.createElement("script");
     script.async = true;
     script.src = "https://www.googletagmanager.com/gtag/js?id=" + measurementId;
     document.head.appendChild(script);
+    window.adsnoopWorkspaces?.consentGranted();
   }
   function choose(value) {
     try { localStorage.setItem(choiceKey, value); } catch {}

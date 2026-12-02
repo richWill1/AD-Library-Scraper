@@ -178,12 +178,7 @@ const headerSrc = metaUpdates.match(/<header class="topnav[\s\S]*?<\/header>/)?.
 const footerSrc = metaUpdates.match(/<footer class="pg-foot">[\s\S]*?<\/footer>/)?.[0];
 const consentSrc = metaUpdates.match(/<aside id="analytics-choice"[\s\S]*?<\/aside>/)?.[0];
 if (!headerSrc || !footerSrc || !consentSrc) fail('could not read the shared header/footer from public/live/meta-updates.html');
-if (!headerSrc.includes('href="/insights"')) fail('the site header has no Insights link; add it to public/live/*.html first');
-const header = headerSrc
-  .replace(/<a class="nav-btn" href="\/insights"[^>]*>/, '<a class="nav-btn active" href="/insights" aria-current="page">');
-const headerAngles = headerSrc
-  .replace(/<a class="nav-btn" href="\/angles"[^>]*>/, '<a class="nav-btn active" href="/angles" aria-current="page">');
-if (!headerSrc.includes('href="/angles"')) fail('the site header has no Angles link; add it to public/live/*.html first');
+const header = headerSrc;
 const footer = footerSrc;
 
 const cssFile = path.join(ASSETS, 'insights.css'), jsFile = path.join(ASSETS, 'insights.js');
@@ -202,7 +197,7 @@ function page({ title, description, canonical, ogImage, ogType = 'website', json
 ${jsonLd.map(o => `<script type="application/ld+json">${json(o)}</script>`).join('')}
 </head><body${pageData ? ` data-ins='${esc(JSON.stringify(pageData))}'` : ''}>
 <a href="#main" class="ins-skip">Skip to content</a>
-${nav === 'angles' ? headerAngles : header}
+${header}
 ${body}
 ${footer}
 ${consentSrc}
@@ -405,7 +400,7 @@ function rss() {
 }
 
 // Existing indexable pages keep their place in the sitemap.
-const STATIC_URLS = ['/', '/christmas-ads', '/black-friday-ads', '/meta-updates'];
+const STATIC_URLS = ['/', '/paid-media', '/organic-social', '/christmas-ads', '/black-friday-ads', '/meta-updates'];
 function latestContentDate(list) {
   return list.map(a => a.updatedAt || a.publishedAt).sort().at(-1);
 }

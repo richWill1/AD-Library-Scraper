@@ -23,7 +23,8 @@ async function trackedBrands(){
  return tracked;
 }
 
-type Page = {id:string; name:string; alias?:string; category?:string; seen:string[]; lastSeen:number};
+type SocialEvidence = {website?:string;instagramHandle?:string;verifiedAt:number};
+type Page = {social?:SocialEvidence;id:string; name:string; alias?:string; category?:string; seen:string[]; lastSeen:number};
 const LIMIT = 1500, SAMPLE = 100;
 let pages = new Map<string,Page>(), pending = new Map<string,Page>();
 let refreshed = 0, task:Promise<void>|undefined, timer:ReturnType<typeof setTimeout>|undefined;
@@ -31,7 +32,8 @@ let refreshed = 0, task:Promise<void>|undefined, timer:ReturnType<typeof setTime
 function merge(map:Map<string,Page>, p:Page) {
  const old=map.get(p.id);
  const latest=old && old.lastSeen>p.lastSeen ? old : p;
- map.set(p.id,{...latest, alias:latest.alias||old?.alias||p.alias, category:latest.category||old?.category||p.category,
+ const social = (old?.social?.verifiedAt ?? 0) > (p.social?.verifiedAt ?? 0) ? old?.social : p.social;
+ map.set(p.id,{...latest, social, alias:latest.alias||old?.alias||p.alias, category:latest.category||old?.category||p.category,
   seen:[...new Set([...(old?.seen||[]),...p.seen])].slice(-SAMPLE)});
  if(map.size>LIMIT){
   const oldest=[...map.values()].sort((a,b)=>a.lastSeen-b.lastSeen)[0];
@@ -67,9 +69,9 @@ function refresh(){
  if(!task)task=sync().catch(()=>{}).finally(()=>{task=undefined;if(pending.size)schedule(5000);});
  return task;
 }
-export function observePage(id:string,name:string,seen:string[]=[],alias?:string,category?:string){
+export function observePage(id:string,name:string,seen:string[]=[],alias?:string,category?:string,social?:SocialEvidence){
  if(!idOK(id)||!name||name.length>160)return;
- const p={id,name,alias,category,seen:seen.filter(idOK).slice(0,SAMPLE),lastSeen:Date.now()};
+ const p={id,name,alias,category,social,seen:seen.filter(idOK).slice(0,SAMPLE),lastSeen:Date.now()};
  merge(pages,p);
  if(storeReady){merge(pending,p);schedule(1000);}
 }
@@ -94,7 +96,7 @@ function score(input:string,name:string){
  while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue;}if(++errors>1)return 0;if(a.length>=b.length)i++;if(b.length>=a.length)j++;}
  return errors+a.length-i+b.length-j<=1?1:0;
 }
-export async function directorySearch(q:string,handle=false){
+async function directoryPages(){
  if(Date.now()-refreshed>60000)await refresh();
  const combined=new Map(pages);
  for(const p of knownAdvertisers)if(!combined.has(p.pageId))combined.set(p.pageId,{id:p.pageId,name:p.pageName,lastSeen:0,seen:[]});
@@ -105,6 +107,20 @@ export async function directorySearch(q:string,handle=false){
   if(!cur)combined.set(b.id,{id:b.id,name:b.name,alias:b.alias,lastSeen:0,seen:[]});
   else if(!cur.alias)combined.set(b.id,{...cur,alias:b.alias});
  }
+ return {combined,curated};
+}
+export async function directoryIdentity(id:string){
+ if(!idOK(id))return undefined;
+ const {combined}=await directoryPages();
+ const page=combined.get(id);
+ if(!page)return undefined;
+ const social=page.social;
+ const current=social && Date.now()-social.verifiedAt<30*86400000;
+ return {id:page.id,name:page.name,category:page.category,website:current?social.website:undefined,
+  instagramHandle:current?social.instagramHandle:undefined};
+}
+export async function directorySearch(q:string,handle=false){
+ const {combined,curated}=await directoryPages();
  return [...combined.values()].map(p=>({id:p.id,name:p.name,alias:p.alias,curated:curated.get(p.id),category:p.category,adCount:p.seen.length,lastSeen:p.lastSeen,
   score:handle?Number(p.alias?.toLowerCase()===q.toLowerCase()):Math.max(score(q,p.name),p.alias?score(q,p.alias):0)}))
  .filter(p=>p.score).sort((a,b)=>b.score-a.score||b.lastSeen-a.lastSeen).slice(0,12);

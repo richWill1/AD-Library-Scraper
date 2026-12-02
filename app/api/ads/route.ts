@@ -24,7 +24,9 @@ export async function GET(req:NextRequest){
  let parsed;try{parsed=brandQuery(q);}catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Please check the website URL.'},{status:400});}
  const term=parsed.term;const pageId=page||parsed.pageId||(/^(sharps|sharps fitted furniture)$/i.test(term)?'280531915302272':'');
  const params=new URLSearchParams({ad_reached_countries:JSON.stringify(countries),ad_type:'ALL',ad_active_status:'ACTIVE',limit:'50',fields:'id,page_id,page_name,ad_creative_bodies,ad_creative_link_titles,ad_delivery_start_time,ad_delivery_stop_time,publisher_platforms,impressions,total_reach_by_location,target_locations,target_ages'});
- if(pageId && req.nextUrl.searchParams.get('history')==='1')params.set('ad_active_status','ALL');
+ const status=(req.nextUrl.searchParams.get('status')||(pageId&&req.nextUrl.searchParams.get('history')==='1'?'ALL':'ACTIVE')).toUpperCase();
+ if(!['ACTIVE','INACTIVE','ALL'].includes(status))return NextResponse.json({error:'Choose Active, Inactive or All ads.'},{status:400});
+ params.set('ad_active_status',status);
  if(discovering){params.set('fields','id,page_id,page_name');params.set('limit','100');}
  if(pageId)params.set('search_page_ids',JSON.stringify([pageId]));else params.set('search_terms',term);
  if(after)params.set('after',after);
