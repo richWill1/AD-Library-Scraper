@@ -45,6 +45,126 @@
     if(text!=null)el.textContent=text;
     return el;
   }
+  const fmtClass = {IMAGE:'static',VIDEO:'video',CAROUSEL_ALBUM:'carousel'};
+  const shortDate = d => new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+  const compact = n => Number.isFinite(n) ? new Intl.NumberFormat('en-GB',{notation:'compact',maximumFractionDigits:1}).format(n) : '–';
+  const slidesOf = post => Array.isArray(post.children?.data) ? post.children.data.filter(slide=>https(slide.media_url)||https(slide.thumbnail_url)) : [];
+  // Carousel cover, video poster or image: one still per post for the grid.
+  const coverOf = post => {
+    if(post.media_type==='VIDEO')return https(post.thumbnail_url)?post.thumbnail_url:'';
+    if(https(post.media_url))return post.media_url;
+    const first=slidesOf(post)[0];
+    return first?(first.media_type==='VIDEO'?first.thumbnail_url:first.media_url)||'':'';
+  };
+  function badge(post){
+    const b=node('span',format[post.media_type]||'Post');
+    b.className='fmtbadge fmt-'+(fmtClass[post.media_type]||'static');
+    return b;
+  }
+  function postTile(post,open){
+    const card=node('article'); card.className='oa-card';
+    const visual=node('div'); visual.className='oa-visual';
+    const cover=coverOf(post);
+    if(cover){
+      const image=node('img'); image.src=cover; image.alt=''; image.loading='lazy'; image.referrerPolicy='no-referrer';
+      image.onerror=()=>image.remove(); visual.append(image);
+    }else if(post.media_type==='VIDEO'&&https(post.media_url)){
+      const poster=node('video'); poster.src=post.media_url+'#t=0.1'; poster.muted=true; poster.preload='metadata'; poster.playsInline=true;
+      poster.setAttribute('aria-hidden','true'); poster.tabIndex=-1; poster.onerror=()=>poster.replaceWith(node('span','Preview unavailable')); visual.append(poster);
+    }else visual.append(node('span','Preview unavailable'));
+    visual.append(badge(post));
+    if(post.media_type==='VIDEO'&&visual.querySelector('img,video')){const play=node('span','▶'); play.className='oa-play'; play.setAttribute('aria-hidden','true'); visual.append(play);}
+    const slides=slidesOf(post).length;
+    if(post.media_type==='CAROUSEL_ALBUM'&&slides>1){const count=node('span','1/'+slides); count.className='oa-count'; count.setAttribute('aria-label',slides+' slides'); visual.append(count);}
+    const body=node('div'); body.className='oa-body';
+    const meta=node('div'); meta.className='admeta';
+    const when=node('time',shortDate(post.timestamp)); when.dateTime=post.timestamp;
+    meta.append(when);
+    const caption=node('p',post.caption||'No caption.'); caption.className='adcopy oa-caption';
+    const stats=node('div'); stats.className='metadata oa-stats';
+    const likes=node('span','♥ '+compact(post.like_count)); likes.title=number(post.like_count)+' likes';
+    const comments=node('span','💬 '+compact(post.comments_count)); comments.title=number(post.comments_count)+' comments';
+    stats.append(likes,comments);
+    const view=node('button','View post'); view.type='button'; view.className='linkbutton';
+    view.setAttribute('aria-label','View '+(format[post.media_type]||'post').toLowerCase()+' from '+shortDate(post.timestamp));
+    view.onclick=open;
+    meta.append(view);
+    body.append(meta,caption,stats);
+    card.append(visual,body);
+    card.onclick=event=>{if(!event.target.closest('a,button'))open();};
+    return card;
+  }
+  let viewer;
+  function openViewer(post,track){
+    viewer?.remove();
+    viewer=node('dialog'); viewer.className='oa-viewer'; viewer.setAttribute('aria-label',(format[post.media_type]||'Post')+' from '+shortDate(post.timestamp));
+    const stage=node('div'); stage.className='oa-stage';
+    const items=post.media_type==='CAROUSEL_ALBUM'&&slidesOf(post).length?slidesOf(post):[post];
+    const track_=node('div'); track_.className='oa-track'; track_.tabIndex=0;
+    track_.setAttribute('aria-label',items.length>1?'Carousel slides. Swipe or use the arrow keys.':'Post media');
+    items.forEach((item,index)=>{
+      const slide=node('div'); slide.className='oa-slide';
+      if(items.length>1){slide.setAttribute('role','group');slide.setAttribute('aria-label','Slide '+(index+1)+' of '+items.length);}
+      if(item.media_type==='VIDEO'&&https(item.media_url)){
+        const video=node('video'); video.src=item.media_url; video.controls=true; video.playsInline=true; video.preload='metadata';
+        if(https(item.thumbnail_url))video.poster=item.thumbnail_url;
+        slide.append(video);
+      }else{
+        const src=item.media_type==='VIDEO'?item.thumbnail_url:(https(item.media_url)?item.media_url:coverOf(item));
+        if(https(src)){const image=node('img'); image.src=src; image.alt=index?'':'Post media'; image.referrerPolicy='no-referrer'; slide.append(image);}
+        else slide.append(node('span','Preview unavailable'));
+        if(item.media_type==='VIDEO')slide.append(node('small','This video can only be played on Instagram.'));
+      }
+      track_.append(slide);
+    });
+    stage.append(track_);
+    let current=0;
+    const dots=node('div'); dots.className='oa-dots';
+    const go=index=>{current=Math.max(0,Math.min(items.length-1,index));track_.scrollTo({left:current*track_.clientWidth,behavior:'smooth'});};
+    if(items.length>1){
+      const prev=node('button','‹'), next=node('button','›');
+      prev.type=next.type='button'; prev.className='oa-nav oa-prev'; next.className='oa-nav oa-next';
+      prev.setAttribute('aria-label','Previous slide'); next.setAttribute('aria-label','Next slide');
+      prev.onclick=()=>go(current-1); next.onclick=()=>go(current+1);
+      items.forEach((_,index)=>dots.append(node('span')));
+      const sync=()=>{
+        current=Math.round(track_.scrollLeft/Math.max(1,track_.clientWidth));
+        [...dots.children].forEach((dot,index)=>dot.classList.toggle('on',index===current));
+        prev.disabled=current===0; next.disabled=current===items.length-1;
+        [...track_.children].forEach((slide,index)=>{if(index!==current)slide.querySelector('video')?.pause();});
+      };
+      track_.onscroll=()=>{clearTimeout(track_.settle);track_.settle=setTimeout(sync,80);};
+      track_.onkeydown=event=>{if(event.key==='ArrowRight'){event.preventDefault();go(current+1);}if(event.key==='ArrowLeft'){event.preventDefault();go(current-1);}};
+      stage.append(prev,next,dots); sync();
+    }
+    const side=node('div'); side.className='oa-side';
+    const head=node('div'); head.className='modalhead';
+    const title=node('div');
+    const eyebrow=node('p',(format[post.media_type]||'Post')+(items.length>1?' · '+items.length+' slides':'')); eyebrow.className='eyebrow';
+    title.append(eyebrow,node('h2',shortDate(post.timestamp)));
+    const close=node('button','×'); close.type='button'; close.className='close'; close.setAttribute('aria-label','Close post');
+    close.onclick=()=>viewer.close();
+    head.append(title,close);
+    const caption=node('div',post.caption||'No caption.'); caption.className='modalquote adtext oa-full-caption';
+    side.append(head,caption);
+    for(const [label,value] of [['Likes',number(post.like_count)],['Comments',number(post.comments_count)],['Posted',new Date(post.timestamp).toLocaleString('en-GB',{dateStyle:'long',timeStyle:'short'})]]){
+      const row=node('div'); row.className='modal-row'; row.append(node('span',label),node('strong',value)); side.append(row);
+    }
+    side.append(Object.assign(node('p','Likes and comments are the counts Instagram shows publicly. The post may also have been promoted.'),{className:'notice'}));
+    if(https(post.permalink)){
+      const actions=node('div'); actions.className='modal-acts';
+      const link=node('a','View on Instagram ↗'); link.className='ghost'; link.href=post.permalink; link.target='_blank'; link.rel='noopener noreferrer';
+      link.onclick=()=>track('organic_post_view',{entity_type:'post'});
+      actions.append(link); side.append(actions);
+    }
+    viewer.append(stage,side);
+    viewer.onclick=event=>{if(event.target===viewer)viewer.close();};
+    viewer.onclose=()=>{for(const video of viewer.querySelectorAll('video'))video.pause();viewer.remove();};
+    document.body.append(viewer);
+    viewer.showModal();
+    close.focus();
+    track('organic_post_open',{entity_type:'post'});
+  }
   window.renderOrganicActivity = (panel, brand, page, website, officialHandle, section, userId='') => {
     selectedSection=section;
     const accountKey=JSON.stringify([userId,page]);
@@ -137,49 +257,33 @@
         const recent=posts.filter(post=>Date.parse(post.timestamp)>=cutoff);
         if(!data.hasMore||posts.some(post=>Date.parse(post.timestamp)<cutoff))results.append(node('p',recent.length+' posts in the last 30 days · '+(recent.length*7/30).toFixed(1)+' per week'));
         results.append(node('p','Public posts may also have been promoted.'));
-        const filter=node('select'), sort=node('select');
-        filter.setAttribute('aria-label','Post format');
-        sort.setAttribute('aria-label','Sort posts');
-        filter.add(new Option('All formats',''));
-        for(const [value,name] of Object.entries(format))filter.add(new Option(name,value));
+        const toolbar=node('div'); toolbar.className='toolbar oa-toolbar';
+        const filters=node('div'); filters.className='filters'; filters.setAttribute('role','group'); filters.setAttribute('aria-label','Post format');
+        let formatFilter='';
+        for(const [value,name] of [['','All posts'],...Object.entries(format)]){
+          const count=value?posts.filter(post=>post.media_type===value).length:posts.length;
+          if(value&&!count)continue;
+          const chip=node('button',name+' · '+count); chip.type='button'; chip.className='filter'+(value===formatFilter?' active':'');
+          chip.setAttribute('aria-pressed',String(value===formatFilter)); chip.dataset.format=value;
+          chip.onclick=()=>{formatFilter=value;for(const other of filters.children){const on=other.dataset.format===value;other.classList.toggle('active',on);other.setAttribute('aria-pressed',String(on));}track('filter_applied');render();};
+          filters.append(chip);
+        }
+        const sortLabel=node('label','Sort by '); sortLabel.className='sortwrap';
+        const sort=node('select');
         sort.add(new Option('Newest','date'));
         sort.add(new Option('Most visible engagement','engagement'));
         if(section==='engagement')sort.value='engagement';
+        sortLabel.append(sort); toolbar.append(filters,sortLabel);
         const grid=node('div'); grid.className='organic-activity-grid';
-        results.append(filter,sort,grid);
+        results.append(toolbar,grid);
         const engagement=post=>[post.like_count,post.comments_count].some(Number.isFinite)?(post.like_count||0)+(post.comments_count||0):-1;
         function render(){
-          const visible=posts.filter(post=>!filter.value||filter.value===post.media_type);
+          const visible=posts.filter(post=>!formatFilter||formatFilter===post.media_type);
           visible.sort((a,b)=>(sort.value==='engagement'?engagement(b)-engagement(a):0)||Date.parse(b.timestamp)-Date.parse(a.timestamp));
-          grid.replaceChildren(...visible.map(post=>{
-            const card=node('article');
-            if(https(post.media_url)){
-              const isVideo=post.media_type==='VIDEO';
-              const media=node(isVideo?'video':'img');
-              if(isVideo){
-                media.controls=true; media.preload='none'; media.playsInline=true;
-                media.setAttribute('aria-label','Instagram video');
-              }else{
-                media.alt=''; media.loading='lazy'; media.referrerPolicy='no-referrer';
-              }
-              media.addEventListener('error',()=>{
-                const original=https(post.permalink)?' Open the original on Instagram.':'';
-                media.replaceWith(node('p','Preview unavailable.'+original));
-              },{once:true});
-              media.src=post.media_url;
-              card.append(media);
-            }else{
-              card.append(node('p','Preview unavailable from Instagram.'));
-            }
-            card.append(node('strong',(format[post.media_type]||'Post')+' · '+date(post.timestamp)));
-            if(post.caption)card.append(node('p',post.caption));
-            card.append(node('p',number(post.like_count)+' likes · '+number(post.comments_count)+' comments'));
-            if(https(post.permalink)){const link=node('a','View on Instagram');link.href=post.permalink;link.target='_blank';link.rel='noopener noreferrer';link.onclick=()=>track('organic_post_view',{entity_type:'post'});card.append(link);}
-            return card;
-          }));
+          grid.replaceChildren(...visible.map(post=>postTile(post,()=>openViewer(post,track))));
           if(!visible.length)grid.append(node('p','No posts to show.'));
         }
-        filter.onchange=sort.onchange=()=>{track('filter_applied');render();};render();
+        sort.onchange=()=>{track('filter_applied');render();};render();
       }catch(error){
         if(panel.dataset.brand!==key)return;
         if(error.status===404)settings.open=true;

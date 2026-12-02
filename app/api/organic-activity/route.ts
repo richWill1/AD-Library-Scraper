@@ -5,9 +5,21 @@ const cache = new Map<string, { expires: number; data: unknown }>();
 const pending = new Map<string, Promise<unknown>>();
 let requestTimes: number[] = [];
 
+const baseMedia = 'id,caption,timestamp,permalink,media_type,media_url,like_count,comments_count';
+// Video posters and carousel slides let the grid and viewer show every format.
+const richMedia = baseMedia + ',thumbnail_url,children{id,media_type,media_url,thumbnail_url}';
+
 async function discover(source: string, token: string, handle: string) {
-  const fields = `business_discovery.username(${handle}){username,name,profile_picture_url,biography,followers_count,media_count,media.limit(30){id,caption,timestamp,permalink,media_type,media_url,like_count,comments_count}}`;
-  const { business_discovery: profile } = await graph(source, {fields}, token);
+  const fields = (media: string) => `business_discovery.username(${handle}){username,name,profile_picture_url,biography,followers_count,media_count,media.limit(30){${media}}}`;
+  let result;
+  try {
+    result = await graph(source, {fields: fields(richMedia)}, token);
+  } catch (error) {
+    // If Meta rejects the extra media fields, fall back to the basic feed.
+    if (!(error instanceof OrganicError) || error.status !== 502) throw error;
+    result = await graph(source, {fields: fields(baseMedia)}, token);
+  }
+  const { business_discovery: profile } = result;
   if (!profile?.username || !Array.isArray(profile.media?.data)) {
     throw new OrganicError('Meta returned no public professional feed for this username.', 404);
   }
