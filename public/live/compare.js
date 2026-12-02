@@ -3,10 +3,10 @@ window.mountBrandCompare = function (user, getToken) {
   const panel = document.querySelector('#brand-compare');
   if (!panel || panel.dataset.user === user) return;
   panel.dataset.user = user;
-  panel.hidden = !user;
+  panel.hidden = false;
   const root = panel.querySelector('section');
   root.replaceChildren();
-  if (!user) return;
+
   const week = 7 * 86400000;
   const today = new Date();
   const end = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - (today.getUTCDay()+6)%7);
@@ -88,6 +88,13 @@ window.mountBrandCompare = function (user, getToken) {
     section.append(examples);
   }
   async function organic(section,name){
+    try {
+      const data = await read('/api/public-instagram',{handle:name},false);
+      summarise(section,'Instagram posts',data.posts,data.partial,true);
+      return data.posts;
+    } catch (error) {
+      if (!user || !error.message.includes('awaiting activation')) throw error;
+    }
     let batch='', page;
     do {
       const data=await read('/api/organic',{batch},true);
@@ -142,3 +149,10 @@ window.mountBrandCompare = function (user, getToken) {
     }
   };
 };
+
+window.mountBrandCompare('',null);
+function openComparison() {
+  if (location.hash === '#brand-compare') document.querySelector('#brand-compare')?.setAttribute('open','');
+}
+window.addEventListener('hashchange',openComparison);
+openComparison();
