@@ -1,5 +1,7 @@
 (() => {
   const handles = new Map();
+  // Official Instagram accounts published on these brands' websites.
+  const knownHandles = new Map([['careco.co.uk','careco_mobility']]);
   const brandKey = value => value.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
   const format = {IMAGE:'Image',VIDEO:'Video',CAROUSEL_ALBUM:'Carousel'};
   const number = n => Number.isFinite(n) ? n.toLocaleString('en-GB') : 'Unavailable';
@@ -10,11 +12,17 @@
     if(text!=null)el.textContent=text;
     return el;
   }
-  window.renderOrganicActivity = (panel, brand, page) => {
+  window.renderOrganicActivity = (panel, brand, page, website) => {
     if (panel.dataset.brand===page && panel.childElementCount) return;
     panel.dataset.brand=page;
     panel.replaceChildren();
     const form=node('form');
+    const settings=node('details');
+    settings.className='oa-settings';
+    settings.append(node('summary','Change Instagram account'));
+    let host='';
+    try { host=new URL(website).hostname.replace(/^www\./,''); } catch {}
+    const verified=knownHandles.get(host);
     const label=node('label','Instagram username ');
     const input=node('input');
     input.placeholder='@username';
@@ -22,7 +30,7 @@
     input.maxLength=31;
     const suggested=brandKey(brand).slice(0,30);
     const confirmed=handles.get(page);
-    input.value=confirmed||suggested;
+    input.value=confirmed||verified||suggested;
     label.append(input);
     const submit=node('button','Load Instagram posts');
     submit.className='filter';
@@ -30,7 +38,8 @@
     const status=node('p','Check or change the Instagram username for '+brand+'.');
     status.setAttribute('role','status');
     const results=node('div');
-    panel.append(form,status,results);
+    settings.append(form);
+    panel.append(status,settings,results);
     async function load(automatic){
       const handle=input.value.trim();
       if(!handle)return;
@@ -42,13 +51,21 @@
         const data=await response.json();
         if(!response.ok)throw Error(data.error);
         const p=data.profile;
-        if(automatic&&!confirmed&&brandKey(p.name||'')!==brandKey(brand)){
+        if(automatic&&!confirmed&&!verified&&brandKey(p.name||'')!==brandKey(brand)){
+          settings.open=true;
           status.textContent='Found @'+p.username+'. Check the username and click Load Instagram posts to confirm.';
           return;
         }
         handles.set(page,handle);
         status.textContent='Instagram · @'+p.username;
-        results.append(node('h3',p.name||p.username),node('p',number(p.followers_count)+' followers · '+number(p.media_count)+' published posts'));
+        const profile=node('header');
+        profile.className='oa-profile';
+        if(https(p.profile_picture_url)){
+          const avatar=node('img'); avatar.src=p.profile_picture_url; avatar.alt=''; avatar.referrerPolicy='no-referrer'; profile.append(avatar);
+        }
+        const account=node('div');
+        account.append(node('h3',p.name||p.username),node('p',number(p.followers_count)+' followers · '+number(p.media_count)+' published posts'));
+        profile.append(account);results.append(profile);
         const posts=data.posts.filter(post=>Number.isFinite(Date.parse(post.timestamp)));
         const cutoff=Date.now()-30*86400000;
         const recent=posts.filter(post=>Date.parse(post.timestamp)>=cutoff);
@@ -81,10 +98,11 @@
           if(!visible.length)grid.append(node('p','No posts to show.'));
         }
         filter.onchange=render;sort.onchange=render;render();
-      }catch(error){status.textContent=automatic?'Could not match '+brand+' automatically. Check the Instagram username and try again.':(error.message||'Instagram posts could not be loaded.');}
+      }catch(error){settings.open=true;status.textContent=automatic?'Could not match '+brand+' automatically. Check the Instagram username and try again.':(error.message||'Instagram posts could not be loaded.');}
       finally{submit.disabled=false;}
     }
     form.onsubmit=event=>{event.preventDefault();void load(false);};
     if(input.value)void load(true);
+    else settings.open=true;
   };
 })();
