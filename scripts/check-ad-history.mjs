@@ -20,7 +20,7 @@ await GET(req({status:'INACTIVE',after:'next'}));assert.equal(calls.at(-1).searc
 assert.equal((await GET(req({status:'invalid'}))).status,400);
 const source=fs.readFileSync('public/live/app.js','utf8');
 let requests=[],rendered=0;
-const ctx=vm.createContext({URLSearchParams,AbortSignal,Date,Set,document:{addEventListener(){}},state:{coverage:'GB'},compareBrands:()=>[{id:'123456',name:'Dormant Brand'}],renderCards:()=>rendered++,request:async url=>{requests.push(url);return {ads:[{id:'1',pageId:'123456',copy:'old ad'},{id:'2',pageId:'999999'}],nextCursor:'next'}}});
+const ctx=vm.createContext({URLSearchParams,AbortSignal,Date,Set,document:{addEventListener(){}},TRACKER:true,state:{coverage:'GB'},compareBrands:()=>[{id:'123456',name:'Dormant Brand'}],renderCards:()=>rendered++,request:async url=>{requests.push(url);return {ads:[{id:'1',pageId:'123456',copy:'old ad'},{id:'2',pageId:'999999'}],nextCursor:'next'}}});
 vm.runInContext(source.slice(source.indexOf('const adHistory='),source.indexOf('function compareHTML(')),ctx);
 await vm.runInContext('loadAdHistory()',ctx);
 assert.equal(new URLSearchParams(requests[0].split('?')[1]).get('status'),'ALL');
@@ -44,7 +44,7 @@ console.log('Ad history checks passed: status validation and forwarding, isolate
 
 // Exact directory results must render without waiting for category research.
 let callback,categoryCalls=0;const renders=[];
-const searchCtx=vm.createContext({clearTimeout(){},setTimeout(fn){callback=fn},canonicalName:s=>s.toLowerCase().replace(/[^a-z0-9]/g,''),$ :()=>({value:'My Pension Expert'}),suggest:{items:[],cache:new Map()},localSuggestions:()=>[],suggestRank:(_q,list)=>list,mergeSuggestions:(a,b)=>[...a,...b],renderSuggest:state=>renders.push(state),fetchSuggestions:async()=>[{id:'182455928490394',name:'My Pension Expert'}],fetchCategorySuggestions:async()=>{categoryCalls++;return []}});
+const searchCtx=vm.createContext({area:()=>"paid-media",clearTimeout(){},setTimeout(fn){callback=fn},canonicalName:s=>s.toLowerCase().replace(/[^a-z0-9]/g,''),$ :()=>({value:'My Pension Expert'}),suggest:{items:[],cache:new Map()},localSuggestions:()=>[],suggestRank:(_q,list)=>list,mergeSuggestions:(a,b)=>[...a,...b],renderSuggest:state=>renders.push(state),fetchSuggestions:async()=>[{id:'182455928490394',name:'My Pension Expert'}],fetchCategorySuggestions:async()=>{categoryCalls++;return []}});
 vm.runInContext(source.slice(source.indexOf('function onSearchInput('),source.indexOf('function chooseSuggestion(')),searchCtx);
 searchCtx.onSearchInput();await callback();
 assert.equal(searchCtx.suggest.items[0].id,'182455928490394');assert.equal(categoryCalls,0);assert.ok(renders.includes(''));

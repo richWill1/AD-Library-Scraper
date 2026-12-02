@@ -1,5 +1,37 @@
 (() => {
   const handles = new Map();
+  const feeds = new Map();
+  const pending = new Map();
+  let selectedSection = 'overview';
+  function readFeed(handle) {
+    const hit=feeds.get(handle);
+    if(hit && hit.expires>Date.now()) return Promise.resolve(hit.data);
+    if(pending.has(handle)) return pending.get(handle);
+    const job=fetch('/api/organic-activity?'+new URLSearchParams({handle}),{signal:AbortSignal.timeout(15000)})
+      .then(async response=>{
+        const data=await response.json();
+        if(!response.ok)throw Object.assign(Error(data.error),{status:response.status});
+        if(feeds.size>=10)feeds.delete(feeds.keys().next().value);
+        feeds.set(handle,{data,expires:Date.now()+300000});
+        return data;
+      }).finally(()=>pending.delete(handle));
+    pending.set(handle,job);
+    return job;
+  }
+  function confirmedAccount(page) {
+    try { return JSON.parse(sessionStorage.getItem('adsnoop-instagram-confirmations')||'{}')[page]; }
+    catch { return undefined; }
+  }
+  function rememberConfirmation(page,handle) {
+    try {
+      const accounts=JSON.parse(sessionStorage.getItem('adsnoop-instagram-confirmations')||'{}');
+      delete accounts[page];accounts[page]=handle;
+      sessionStorage.setItem('adsnoop-instagram-confirmations',JSON.stringify(Object.fromEntries(Object.entries(accounts).slice(-40))));
+    } catch {}
+  }
+  function track(name,parameters={}){
+    window.adsnoopWorkspaces.emit(name,{intelligence_area:'organic_social',platform:'instagram',subsection:selectedSection,...parameters});
+  }
   // Official Instagram accounts published on these brands' websites.
   const knownHandles = new Map([['careco.co.uk','careco_mobility']]);
   const brandKey = value => value.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
@@ -12,9 +44,11 @@
     if(text!=null)el.textContent=text;
     return el;
   }
-  window.renderOrganicActivity = (panel, brand, page, website, officialHandle) => {
-    if (panel.dataset.brand===page && panel.childElementCount) return;
-    panel.dataset.brand=page;
+  window.renderOrganicActivity = (panel, brand, page, website, officialHandle, section) => {
+    selectedSection=section;
+    const key=[page,brand,website,officialHandle,section].join('|');
+    if (panel.dataset.brand===key && panel.childElementCount) return;
+    panel.dataset.brand=key;
     panel.replaceChildren();
     const form=node('form');
     const settings=node('details');
@@ -28,8 +62,8 @@
     input.placeholder='@username';
     input.required=true;
     input.maxLength=31;
-    const suggested=brandKey(brand).slice(0,30);
-    const confirmed=handles.get(page);
+    const suggested=brand==='Advertiser'||brand.startsWith('Facebook Page ')?'':brandKey(brand).slice(0,30);
+    const confirmed=handles.get(page)||confirmedAccount(page);
     input.value=confirmed||verified||suggested;
     label.append(input);
     const submit=node('button','Load Instagram posts');
@@ -47,16 +81,21 @@
       status.textContent='Loading Instagram posts…';
       results.replaceChildren();
       try {
-        const response=await fetch('/api/organic-activity?'+new URLSearchParams({handle}),{signal:AbortSignal.timeout(15000)});
-        const data=await response.json();
-        if(!response.ok)throw Error(data.error);
+        const data=await readFeed(handle.replace(/^@/,'').toLowerCase());
+        if(panel.dataset.brand!==key)return;
         const p=data.profile;
-        if(automatic&&!confirmed&&!verified&&brandKey(p.name||'')!==brandKey(brand)){
+        if(automatic&&!confirmed&&!verified){
           settings.open=true;
-          status.textContent='Found @'+p.username+'. Check the username and click Load Instagram posts to confirm.';
+          status.textContent='Possible account: '+(p.name||p.username)+' (@'+p.username+'). Check the profile and confirm if it belongs to '+brand+'.';
+          const candidate=node('a',' Check Instagram profile');candidate.href='https://www.instagram.com/'+encodeURIComponent(p.username)+'/';candidate.target='_blank';candidate.rel='noopener noreferrer';status.append(candidate);
+          track('brand_match_failed',{match_method:'username_candidate',match_confidence_band:'unconfirmed'});
           return;
         }
-        handles.set(page,handle);
+        handles.set(page,p.username);
+        if(!automatic){
+          rememberConfirmation(page,p.username);
+          track('brand_match_confirmed',{match_method:'user_confirmation',match_confidence_band:'user_confirmed'});
+        }
         status.textContent='Instagram · @'+p.username;
         const profile=node('header');
         profile.className='oa-profile';
@@ -78,6 +117,7 @@
         for(const [value,name] of Object.entries(format))filter.add(new Option(name,value));
         sort.add(new Option('Newest','date'));
         sort.add(new Option('Most visible engagement','engagement'));
+        if(section==='engagement')sort.value='engagement';
         const grid=node('div'); grid.className='organic-activity-grid';
         results.append(filter,sort,grid);
         const engagement=post=>[post.like_count,post.comments_count].some(Number.isFinite)?(post.like_count||0)+(post.comments_count||0):-1;
@@ -107,13 +147,18 @@
             card.append(node('strong',(format[post.media_type]||'Post')+' · '+date(post.timestamp)));
             if(post.caption)card.append(node('p',post.caption));
             card.append(node('p',number(post.like_count)+' likes · '+number(post.comments_count)+' comments'));
-            if(https(post.permalink)){const link=node('a','View on Instagram');link.href=post.permalink;link.target='_blank';link.rel='noopener noreferrer';card.append(link);}
+            if(https(post.permalink)){const link=node('a','View on Instagram');link.href=post.permalink;link.target='_blank';link.rel='noopener noreferrer';link.onclick=()=>track('organic_post_view',{entity_type:'post'});card.append(link);}
             return card;
           }));
           if(!visible.length)grid.append(node('p','No posts to show.'));
         }
-        filter.onchange=render;sort.onchange=render;render();
-      }catch(error){settings.open=true;status.textContent=automatic&&!error.message?.includes('Meta connection')?'Could not match '+brand+' automatically. Check the Instagram username and try again.':(error.message||'Instagram posts could not be loaded.');}
+        filter.onchange=sort.onchange=()=>{track('filter_applied');render();};render();
+      }catch(error){
+        if(panel.dataset.brand!==key)return;
+        settings.open=true;
+        status.textContent=automatic&&error.status===404?'No public professional Instagram feed matched this username. Check the account and try again.':(error.message||'Instagram posts could not be loaded.');
+        track(error.status===404?'brand_match_failed':'feature_unavailable',{match_method:automatic?'automatic':'manual'});
+      }
       finally{submit.disabled=false;}
     }
     form.onsubmit=event=>{event.preventDefault();void load(false);};

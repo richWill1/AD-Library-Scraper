@@ -24,6 +24,13 @@ export async function GET(req: NextRequest) {
   const pageId = identity?.id || (/^\d{3,30}$/.test(q) ? q : '');
   if (pageId) {
     let saved = await directoryPage(pageId);
+    if (req.nextUrl.searchParams.get('identity') === '1') {
+      if (!saved) return reply({advertisers: [], status: 'not_found'});
+      const social = saved.social;
+      const current = social && now - social.verifiedAt < 30 * 86400000;
+      return reply({advertisers: [{id: saved.id, name: saved.name, category: saved.category,
+        website: current ? social.website : undefined, instagramHandle: current ? social.instagramHandle : undefined}], status: 'resolved'});
+    }
     if (!saved) {
       // Metadata identifies a Page even when the active-ad response is empty.
       try {
@@ -87,7 +94,8 @@ export async function GET(req: NextRequest) {
   try { result = await work; } catch { result = {status: 'lookup_failed', resolved: false, advertisers: [], message: 'The lookup failed before a Page could be identified. This does not mean the advertiser has no ads.', code: 'LOOKUP_FAILED', source: 'none'}; }
   if (result.status !== 'lookup_failed') {
     for (const advertiser of result.advertisers) {
-      if (advertiser.confidence === 'verified' && /^\d{3,30}$/.test(advertiser.id)) observePage(advertiser.id, advertiser.name, [], safeAlias(q, advertiser), advertiser.category);
+      if (advertiser.confidence === 'verified' && /^\d{3,30}$/.test(advertiser.id)) observePage(advertiser.id, advertiser.name, [], safeAlias(q, advertiser), advertiser.category,
+        advertiser.website ? {website:advertiser.website,instagramHandle:advertiser.instagramHandle,verifiedAt:Date.now()} : undefined);
     }
   }
   if (found.size > 2000) found.delete(found.keys().next().value!);

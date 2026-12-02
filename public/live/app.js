@@ -5,7 +5,118 @@ const homeUrl="";
 const storeKey="adsnoop-live-preview-saved-v1";
 const state={view:"discover",query:"",page:"",brand:"",identity:null,adsFailed:false,coverage:"GB",rows:[],choices:new Map(),cursor:null,discoveryCursor:null,canFindAlternates:false,needsPageStart:false,filter:"all",sort:"reach",limit:25,theme:"",revealAll:false,loading:false,saved:new Map(),compare:new Map(),health:null};
 // /tracker is the signed-in-style competitor area; the rest of the site is the public research desk.
-const TRACKER=/^\/tracker\/?$/.test(location.pathname);
+const workspaces=window.adsnoopWorkspaces;
+const area=()=>workspaces.read().area;
+if(area()==="tiktok-shop"){workspaces.renderCommerce();return}
+const TRACKER=area()==="my-competitors";
+const brandStore="adsnoop-brand-identities-v1";
+let brands={};
+try{brands=JSON.parse(sessionStorage.getItem(brandStore)||"{}")||{}}catch{}
+const paidResults=new Map();
+const paidViews=new Map();
+const brandLookups=new Map();
+const validPage=id=>/^\d{1,30}$/.test(id);
+const selectedBrand=()=>validPage(state.page)?{id:state.page,name:state.brand||"Advertiser"}:null;
+function routeTo(path, replace=false){
+ const next=workspaces.read(path);
+ if(next.id&&next.area==="paid-media"&&state.coverage!=="GB")path+="?coverage="+state.coverage;
+ if(location.pathname+location.search!==path)history[replace?"replaceState":"pushState"](null,"",path);
+ workspaces.refreshNav();
+}
+function saveBrand(){
+ const brand=selectedBrand();if(!brand)return;
+ const old=brands[brand.id];
+ const identity=state.identity?.id===brand.id?state.identity:old;
+ brands[brand.id]={...brand,website:identity?.website,instagramHandle:identity?.instagramHandle};
+ const entries=Object.entries(brands);
+ if(entries.length>40)delete brands[entries[0][0]];
+ try{sessionStorage.setItem(brandStore,JSON.stringify(brands))}catch{}
+}
+function retainPaid(){
+ if(!state.page||state.loading||state.adsFailed||state.loadedPaid!==state.page||state.paidCoverage!==state.coverage)return;
+ const key=state.page+":"+state.coverage;
+ paidResults.delete(key);
+ paidResults.set(key,{rows:state.rows,cursor:state.cursor,changes:state.changes,variations:state.variations,expanded:state.expanded,
+   lastSearchAt:state.lastSearchAt,needsPageStart:state.needsPageStart,sort:state.sort,filter:state.filter,limit:state.limit,theme:state.theme,msgFilter:state.msgFilter});
+ if(paidResults.size>5)paidResults.delete(paidResults.keys().next().value);
+}
+function lookupOrganicIdentity(id){
+ if(brandLookups.has(id))return;
+ if(brandLookups.size>=40)brandLookups.delete(brandLookups.keys().next().value);
+ brandLookups.set(id,"loading");
+ void fetch("/api/advertisers?"+new URLSearchParams({q:id,identity:"1"}),{signal:AbortSignal.timeout(7000)})
+  .then(r=>r.ok?r.json():null).then(data=>{
+   const match=data?.advertisers?.find(a=>a.id===id);
+   if(!match)return;
+   if(state.page===id&&area()==="organic-social"){
+    state.identity=match;state.brand=match.name;state.query=match.name;
+    if(!$("searchInput").value||document.activeElement!==$("searchInput"))$("searchInput").value=match.name;
+    saveBrand();
+   }
+  }).catch(()=>{}).finally(()=>{
+   brandLookups.set(id,"done");
+   if(state.page===id&&area()==="organic-social")renderCards();
+  });
+}
+function researchEvent(name,params={}){
+ const current=workspaces.read();
+ workspaces.emit(name,{intelligence_area:(current.area==="home"?"paid-media":current.area).replaceAll("-","_"),platform:current.platform||"meta",subsection:current.subsection,...params});
+}
+function openBrand(query,id){
+ saveBrand();
+ const organic=area()==="organic-social";
+ state.view=organic?"organic":"discover";
+ routeTo(workspaces.brandPath(organic?"organic-social":"paid-media",selectedBrand(),state.view));
+ researchEvent("brand_search_success",{search_status:"resolved"});
+ if(!organic)paidViews.set(id,"discover");
+ if(organic){state.pick=null;busy(false);void applyRoute();return}
+ void runSearch(query,id);
+}
+async function applyRoute(){
+ const next=workspaces.read();
+ const same=next.id===state.page;
+ if(!same||next.area==="organic-social"||!next.id){
+  retainPaid();
+  requestController?.abort();
+  discoveryController?.abort();
+  requestNumber++;busy(false);error("");feedback("");state.pick=null;
+ }
+ if(!same){
+  state.rows=[];state.cursor=null;state.loadedPaid="";state.adsFailed=false;state.page=next.id;
+  const cached=brands[next.id];
+  const slug=location.pathname.split("/")[2]?.slice(0,-next.id.length-1);
+  const displayName=slug?.split("-").map(word=>word.charAt(0).toUpperCase()+word.slice(1)).join(" ");
+  state.brand=next.id?(cached?.name||readHistory().find(b=>b.id===next.id)?.name||displayName||"Advertiser"):"";
+  state.query=state.brand;state.identity=cached||null;state.choices.clear();
+  state.sort="reach";state.filter="all";state.limit=25;state.theme="";state.msgFilter="";
+ }
+ state.view=next.view;
+ if(next.id&&next.area==="paid-media"){
+  state.coverage=new URLSearchParams(location.search).get("coverage")==="EU_UK"?"EU_UK":"GB";
+ }
+ $("coverage").value=state.coverage;
+ workspaces.refreshNav();
+ const form=$("searchInput");
+ form.value=state.brand==="Advertiser"?"":state.brand;
+ if(next.area==="organic-social"&&!next.id)feedback("Search for a brand to find its Instagram account.");
+ if(next.area==="paid-media"&&next.id&&next.view!=="saved")paidViews.set(next.id,next.view);
+ if(next.area==="paid-media"&&next.id&&!["saved","history"].includes(next.view)){
+  if(state.loading)return;
+  const cached=paidResults.get(next.id+":"+state.coverage);
+  const hasCurrent=same&&state.loadedPaid===next.id&&state.paidCoverage===state.coverage&&Date.now()-state.lastSearchAt<300000;
+  if(!hasCurrent&&cached&&Date.now()-cached.lastSearchAt<300000){
+   Object.assign(state,cached,{loadedPaid:next.id,paidCoverage:state.coverage,adsFailed:false});
+   $("sort").value=state.sort;
+  }else if(!hasCurrent){
+   void runSearch(state.query,next.id);return;
+  }
+ }
+ if(next.area==="organic-social"&&next.id&&!state.identity?.website&&!state.identity?.instagramHandle){
+  lookupOrganicIdentity(next.id);
+ }
+
+ renderCards();
+}
 if(TRACKER){state.view="tracker";document.body.classList.add("tracker-mode");
  const w=document.querySelector(".hero .wrap");if(w){
   const blips=[[22,-38],[64,-18],[118,-44],[168,-26],[214,-40],[262,-16],[306,-34]];
@@ -27,7 +138,7 @@ let mediaSaveTimer=0;
 function persistMedia(){clearTimeout(mediaSaveTimer);mediaSaveTimer=setTimeout(()=>{try{const now=Date.now(),rows=[...mediaCache.entries()].filter(([,v])=>v.until>now).slice(-MEDIA_STORE_MAX);localStorage.setItem(MEDIA_STORE,JSON.stringify(rows))}catch{try{localStorage.removeItem(MEDIA_STORE)}catch{}}},400)}
 (function restoreMedia(){try{const rows=JSON.parse(localStorage.getItem(MEDIA_STORE)||"[]"),now=Date.now();if(!Array.isArray(rows))return;for(const [id,v] of rows){if(!/^\d{1,30}$/.test(id)||!v||!(v.until>now)||!Array.isArray(v.items))continue;const items=v.items.filter(i=>i&&(i.kind==="image"||i.kind==="video")&&safeMedia(i.url)&&(!i.poster||safeMedia(i.poster)));if(items.length)mediaCache.set(id,{...v,items})}}catch{}})();let collectorStatus="checking",mediaActive=0;
 const MEDIA_CONCURRENCY=3,MEDIA_REVEAL_AFTER=40000,MEDIA_RETRY_CODES=["BUSY","COLLECTOR_UNAVAILABLE","RATE_LIMITED"],MEDIA_MAX_ATTEMPTS=3;
-let requestController=null,requestNumber=0,observer=null;
+let requestController=null,discoveryController=null,requestNumber=0,observer=null;
 try{const entries=JSON.parse(localStorage.getItem(storeKey)||"[]");for(const ad of Array.isArray(entries)?entries:[])if(ad&&/^\d{1,30}$/.test(ad.id)&&typeof ad.copy==="string")state.saved.set(ad.id,ad);}catch(e){}
 const metaUrl=id=>"https://www.facebook.com/ads/library/?id="+encodeURIComponent(id);
 // Known Facebook pages were verified previously; they are identity shortcuts, not cached ad records.
@@ -58,6 +169,10 @@ function trackAdvertiserSearch(){
 function searchClient(query){
  const q=String(query||"").trim();if(!q)return;
  trackAdvertiserSearch();
+ retainPaid();requestController?.abort();discoveryController?.abort();
+ researchEvent("brand_search",{search_status:"submitted"});
+ if(area()==="home")routeTo("/paid-media");
+ else if(workspaces.read().id)routeTo("/"+area());
  state.view="discover";state.filter="all";state.limit=25;state.theme="";state.revealAll=false;
  const exact=directAdvertiser(q);
  state.query=q;
@@ -67,18 +182,19 @@ function searchClient(query){
  state.brand=exact?.name||"";
  state.page=exact?.id||"";
  state.pick=null;state.identity=null;state.adsFailed=false;
- if(exact){state.choices.set(exact.id,{id:exact.id,name:exact.name,count:0});void runSearch(q,state.page);return}
+ if(exact){state.choices.set(exact.id,{id:exact.id,name:exact.name,count:0});openBrand(q,state.page);return}
  void resolveByName(q);
 }
 // A trading name opens on its own only when the server verified one Page.
 // Ad-text mentions are never treated as that Page.
 async function resolveByName(q){
  const rid=++requestNumber;
+ discoveryController=new AbortController();
  error("");busy(true,q);state.rows=[];state.identity=null;state.adsFailed=false;renderCards();
  feedback("");
  let d=null,ok=false;
  try{
-  const r=await fetch("/api/advertisers?"+new URLSearchParams({q}),{cache:"no-store",signal:AbortSignal.timeout(45000)});
+  const r=await fetch("/api/advertisers?"+new URLSearchParams({q}),{cache:"no-store",signal:AbortSignal.any([discoveryController.signal,AbortSignal.timeout(45000)])});
   ok=r.ok;try{d=await r.json()}catch{d=null}
   if(r.status===429)d=Object.assign(d||{},{code:"RATE_LIMITED",status:"lookup_failed"});
  }catch{d=null}
@@ -86,16 +202,17 @@ async function resolveByName(q){
  const usable=a=>a&&typeof a.name==="string"&&(/^\d{3,30}$/.test(a.id||"")||(typeof a.handle==="string"&&a.handle.length>1));
  const list=Array.isArray(d&&d.advertisers)?d.advertisers.filter(usable):[];
  const mentions=Array.isArray(d&&d.mentions)?d.mentions.filter(a=>a&&/^\d{3,30}$/.test(a.id)&&typeof a.name==="string"):[];
- const open=a=>{state.identity=a;state.brand=a.name;state.page=a.id;state.choices.clear();state.choices.set(a.id,{id:a.id,name:a.name,count:a.adCount||0});busy(false);void runSearch(q,a.id)};
+ const open=a=>{state.identity=a;state.brand=a.name;state.page=a.id;state.choices.clear();state.choices.set(a.id,{id:a.id,name:a.name,count:a.adCount||0});busy(false);openBrand(q,a.id)};
  if(d&&list.length===1&&/^\d{3,30}$/.test(list[0].id)&&(d.status==="resolved"||(d.resolved===true&&!d.status))){open(list[0]);return}
  if(d&&list.length&&(d.status==="choose"||d.status==="resolved")){
   const choose={q,kind:"choose",items:list.slice(0,8),message:d.message||""};
   // Only handle-only Pages (no usable Page id): look for real advertisers too.
-  if(!list.some(a=>/^\d{3,30}$/.test(a.id||""))){void discoverAdvertisers(q,rid,choose,open,list);return}
+  if(area()!=="organic-social"&&!list.some(a=>/^\d{3,30}$/.test(a.id||""))){void discoverAdvertisers(q,rid,choose,open,list);return}
   busy(false);feedback("");state.pick=choose;renderCards();return}
  const failed=!d||!ok||(d.status!=="not_found"&&(d.status==="lookup_failed"||["LOOKUP_FAILED","PAGE_METADATA_PERMISSION","NO_PAGE_TOKEN","HANDLE_UNRESOLVED","RATE_LIMITED"].includes(d.code)||!!d.message));
  const fallback=failed?{q,kind:"failed",items:[],message:(d&&(d.code==="RATE_LIMITED"?"Please wait a minute, then search again.":d.message))||"The lookup failed before a Page could be identified. This does not mean the advertiser has no ads."}
   :{q,kind:"missing",items:mentions,message:(d&&d.message)||"No Facebook Page could be identified from an official website or from a Page name in the Ad Library."};
+ if(area()==="organic-social"){busy(false);state.pick=fallback;researchEvent(failed?"feature_unavailable":"brand_search_no_results",{search_status:failed?"unavailable":"no_results",result_count:0});renderCards();return}
  void discoverAdvertisers(q,rid,fallback,open);
 }
 // No exact Page match: read several hundred ads mentioning the words and rank
@@ -104,7 +221,7 @@ async function resolveByName(q){
 async function discoverAdvertisers(q,rid,fallback,open,extra=[]){
  busy(true,q);feedback("");
  let d=null;
- try{const r=await fetch("/api/discover?"+new URLSearchParams({q}),{cache:"no-store",signal:AbortSignal.timeout(70000)});if(r.ok)d=await r.json()}catch{}
+ try{const r=await fetch("/api/discover?"+new URLSearchParams({q}),{cache:"no-store",signal:AbortSignal.any([discoveryController.signal,AbortSignal.timeout(70000)])});if(r.ok)d=await r.json()}catch{}
  if(rid!==requestNumber)return;
  busy(false);feedback("");
  const list=Array.isArray(d&&d.advertisers)?d.advertisers.filter(a=>a&&/^\d{3,30}$/.test(a.id)&&typeof a.name==="string"):[];
@@ -114,7 +231,7 @@ async function discoverAdvertisers(q,rid,fallback,open,extra=[]){
  const named=term.split(/\s+/).length>1||/\d/.test(term)?list.filter(a=>wholeWord(a.name)):[];
  const pickOne=exact.length===1?exact[0]:!exact.length&&named.length===1?named[0]:null;
  if(pickOne){open({id:pickOne.id,name:pickOne.name,adCount:pickOne.ads});return}
- if(!list.length){state.pick=fallback;renderCards();return}
+ if(!list.length){state.pick=fallback;researchEvent(fallback.kind==="failed"?"feature_unavailable":"brand_search_no_results",{search_status:fallback.kind==="failed"?"unavailable":"no_results",result_count:0});renderCards();return}
  state.pick={q,kind:"category",items:list.slice(0,24).concat(extra.slice(0,2)),scanned:d.scanned||0,more:!!d.more,related:Array.isArray(d.related)?d.related.filter(x=>typeof x==="string").slice(0,6):[]};
  renderCards();
 }
@@ -194,12 +311,10 @@ function identityLinks(){
  return '<span style="display:block;margin-top:6px;font-size:13px;font-weight:500"><a href="'+esc(pageUrl)+'" target="_blank" rel="noopener noreferrer">Facebook Page</a> · Page ID '+esc(id)+' · <a href="'+esc(lib)+'" target="_blank" rel="noopener noreferrer">All available ads on Meta</a>'+site+cat+'</span>';
 }
 function showHeader(){
- const organicTab=document.getElementById("organicActivityTab");
- if(organicTab)organicTab.href="/organic-activity"+(state.brand||state.query?"?"+new URLSearchParams({q:state.brand||state.query}):"");
- {const title=state.view==="organic"?state.brand+" — Organic Activity":state.view==="intel"?state.brand+" — Intelligence":state.view==="saved"?"Your saved ideas.":state.view==="insights"?(state.brand?state.brand+" — Messaging":"Messaging map."):state.view==="tracker"?(!(auth.enabled&&!auth.signedIn)&&!auth.checking&&activeBrand()&&!trk.mode&&activeBrand().competitors.length?activeBrand().name+" vs competitors.":"My competitors."):state.view==="compare"?"You vs your competitors.":(state.brand?(state.rows.length||state.loading?state.brand+" — Active ads":state.brand+(state.adsFailed?" — Ads unavailable":" — No active ads found")):"The creative library.");
+ {const title=state.view==="organic"?state.brand+" — Instagram":state.view==="history"?state.brand+" — Ad history":state.view==="intel"?state.brand+" — Intelligence":state.view==="saved"?"Your saved ideas.":state.view==="insights"?(state.brand?state.brand+" — Messaging":"Messaging map."):state.view==="tracker"?(!(auth.enabled&&!auth.signedIn)&&!auth.checking&&activeBrand()&&!trk.mode&&activeBrand().competitors.length?activeBrand().name+" vs competitors.":"My competitors."):state.view==="compare"?"You vs your competitors.":(state.brand?(state.rows.length||state.loading?state.brand+" — Active ads":state.brand+" — No active UK ads"):area()==="organic-social"?"Find a brand on Instagram.":"The creative library.");
  $("heading").innerHTML=(state.view!=="saved"&&state.view!=="compare"&&state.view!=="tracker"&&state.brand&&state.page?logoHTML(state.page,state.brand,"lg",state.identity&&state.identity.picture,state.identity&&state.identity.logo):"")+'<span>'+esc(title)+'</span>';}
- {let base=state.view==="organic"?"":state.view==="intel"?"":state.view==="saved"?"Ads saved in this browser.":state.view==="insights"?"Hooks, benefits, offers, proof and calls to action across the loaded ads.":state.view==="tracker"?(!(auth.enabled&&!auth.signedIn)&&!auth.checking&&activeBrand()&&!trk.mode&&activeBrand().competitors.length?"All of their live UK ads, side by side: opportunities, creative mix, launch activity and messaging.":"Track your brand against up to "+COMP_MAX+" competitors, from their live UK ads."):state.view==="compare"?"Your brand side by side with up to 5 pinned competitors, from their live UK ads.":state.adsFailed&&state.page?"The Page was identified, but Meta’s ad lookup failed. This does not mean there are zero ads.":state.loading&&state.brand?"Loading active UK ads…":state.brand&&state.page&&!state.rows.length?"Discover shows live ads only. Use My competitors to browse available past ads.":state.brand?"Loaded from Meta's public Ad Library. Refresh the search to update.":"Search a brand to discover its Facebook advertiser pages.";
-  if(state.view==="discover"&&state.identity&&state.identity.evidence&&state.rows.length&&!state.loading&&!state.adsFailed)base=state.identity.evidence+(state.page&&!state.rows.length?" Page found, no active UK ads.":"");
+ {let base=["organic","history"].includes(state.view)?"":state.view==="intel"?"":state.view==="saved"?"Ads saved in this browser.":state.view==="insights"?"Hooks, benefits, offers, proof and calls to action across the loaded ads.":state.view==="tracker"?(!(auth.enabled&&!auth.signedIn)&&!auth.checking&&activeBrand()&&!trk.mode&&activeBrand().competitors.length?"All of their live UK ads, side by side: opportunities, creative mix, launch activity and messaging.":"Track your brand against up to "+COMP_MAX+" competitors, from their live UK ads."):state.view==="compare"?"Your brand side by side with up to 5 pinned competitors, from their live UK ads.":state.adsFailed&&state.page?"The Page was identified, but Meta’s ad lookup failed. This does not mean there are zero ads.":state.loading&&state.brand?"Loading active UK ads…":state.brand&&state.page&&!state.rows.length?"Page found. Meta returned no active ads for this Page in the selected countries.":state.brand?"Loaded from Meta's public Ad Library. Refresh the search to update.":"Search a brand to discover its Facebook advertiser pages.";
+  if(state.view==="discover"&&state.identity&&state.identity.evidence&&!state.loading&&!state.adsFailed)base=state.identity.evidence+(state.page&&!state.rows.length?" Page found, no active UK ads.":"");
   const links=state.view==="discover"?identityLinks():"";
   if(links)$("subheading").innerHTML=esc(base)+links;else $("subheading").textContent=base;}
  renderViewTabs();
@@ -335,6 +450,7 @@ function toggleFollow(){
  const r=setCompetitor(target,comp,!on);
  if(r==="full"){toast("Each brand can track up to "+COMP_MAX+" competitors. Remove one in My competitors.");return}
  if(r==="self"){toast("That’s the brand you’re tracking.");return}
+ if(!on)researchEvent("competitor_added",{entity_type:"advertiser"});
  toast(on?"Removed "+comp.name:"Added "+comp.name+(t.brands[0]?" to "+t.brands[0].name+"’s competitors":". Set your brand in My competitors to compare."));
  cmp.data.delete(comp.id);showHeader();renderPinbar();
 }
@@ -394,7 +510,18 @@ function startHTML(){
 function renderViewTabs(){
  const el=$("viewtabs"),panel=$("research-panel");
  const has=!!state.brand&&(state.rows.length>0||/^\d{1,30}$/.test(state.page));
- const show=has&&["discover","intel","insights","organic"].includes(state.view);
+ if(has&&state.view==="organic"){
+  const current=workspaces.read().subsection;
+  const base=workspaces.brandPath("organic-social",selectedBrand(),"organic");
+  const sections=[["overview","Instagram"],["posts","Posts"],["engagement","Engagement"]];
+  const links=sections.map(([key,label])=>'<a class="viewtab" data-organic-section href="'+esc(base+(key==="overview"?"":"/"+key))+'"'+(current===key?' aria-current="page"':'')+'>'+label+'</a>').join("");
+  if(el.dataset.markup!==links){el.innerHTML=links;el.dataset.markup=links}
+  el.hidden=false;el.removeAttribute("role");el.setAttribute("aria-label","Instagram research");document.body.classList.add("has-tabs");
+  panel.removeAttribute("role");panel.removeAttribute("aria-labelledby");
+  return;
+ }
+ const show=has&&area()==="paid-media"&&["discover","intel","insights","history"].includes(state.view);
+ el.setAttribute("role","tablist");el.setAttribute("aria-label","Meta research");
  el.hidden=!show;
  document.body.classList.toggle("has-tabs",show);
  if(show){
@@ -405,7 +532,7 @@ function renderViewTabs(){
   panel.removeAttribute("aria-labelledby");
  }
  const tab=(view,label)=>'<button type="button" id="research-tab-'+view+'" class="viewtab" role="tab" aria-controls="research-panel" data-view="'+view+'" aria-selected="'+(state.view===view)+'" tabindex="'+(state.view===view?0:-1)+'">'+label+'</button>';
- const html=show?tab("discover","Ads")+(state.rows.length?tab("intel","Intelligence")+tab("insights","Messaging"):"")+tab("organic","Organic Activity"):"";
+ const html=show?tab("discover","Ads")+((state.rows.length||state.view!=="discover")?tab("intel","Intelligence")+tab("insights","Messaging"):"")+tab("history","Ad history"):"";
  if(el.dataset.markup!==html){el.innerHTML=html;el.dataset.markup=html}
 }
 function empty(title,detail,html){return '<div class="empty"><h3>'+esc(title)+'</h3><p>'+esc(detail)+'</p>'+(html||"")+'</div>'}
@@ -420,25 +547,44 @@ function card(a){
  return '<article class="adcard tile-hidden"><div class="live-visual" data-media="'+esc(a.id)+'" data-loaded="false">'+badges+'<span class="fmtbadge" data-fmt="'+esc(a.id)+'"></span><div class="creative-recovery"><span class="loadingring" aria-hidden="true"></span><strong>Preparing creative preview</strong><small>Loading only when this card is in view.</small></div></div><div class="adbody"><div class="admeta"><span class="adbrand">'+logoHTML(a.pageId,a.pageName||state.brand,"sm")+esc(a.pageName||state.brand||"Advertiser")+'</span>'+(a.format&&a.format!=="Unknown"?'<span class="tag">'+esc(a.format)+'</span>':'')+'</div><h3 class="adtitle">'+esc(a.title||"Ad creative")+'</h3><p class="adcopy adtext">'+esc(a.copy||"No copy provided by Meta.")+'</p><div class="metadata"><span>'+esc(formatDate(a.start))+'</span><span>'+esc(platforms)+'</span><span'+(gm&&gm.n>1&&gm.head&&!gm.open?' title="Sum of each ad\'s reach. People who saw more than one are counted more than once."':'')+'>'+esc(reachText)+'</span></div>'+ctaLineHTML(a.id)+'<div class="adbottom"><button class="linkbutton" data-action="detail" data-id="'+esc(a.id)+'">View ad details ↗</button><div class="smallactions"><button class="remixbtn" data-action="remix" data-id="'+esc(a.id)+'" data-rpage="'+esc(a.pageId||state.page||"")+'" data-name="'+esc(a.pageName||state.brand||"")+'" title="AI: a prompt to recreate this ad’s style, plus copy for your brand">✦ Remix</button><button class="square '+(isSaved?"on":"")+'" data-action="save" data-id="'+esc(a.id)+'" aria-label="'+(isSaved?"Remove saved ad":"Save ad")+'">'+(isSaved?"♥":"♡")+'</button><button class="square '+(isCompared?"on":"")+'" data-action="compare" data-id="'+esc(a.id)+'" aria-label="Compare ad">'+(isCompared?"✓":"⊕")+'</button></div></div></div></article>';
 }
 function renderCards(){
+ updateWorkspaceLinks();
+ const organicWorkspace=area()==="organic-social";
+ $("coverage").hidden=organicWorkspace;
+ const title=$("workspace-hero-title"),description=$("workspace-hero-description");
+ const paidWorkspace=area()==="paid-media";
+ const workspaceLanding=paidWorkspace||organicWorkspace;
+ title.hidden=description.hidden=!workspaceLanding;
+ const originalDescription=document.querySelector(".hero .hero-desc:not(#workspace-hero-description)");
+ if(originalDescription)originalDescription.hidden=workspaceLanding;
+ document.querySelector(".meta-hero-title").hidden=workspaceLanding;
+ title.textContent=organicWorkspace?"Organic Social Intelligence":"Paid Media Intelligence";
+ description.textContent=organicWorkspace?"Explore public Instagram posts from eligible professional accounts. Review posting frequency, content formats and visible likes and comments.":"Research UK Meta advertisers. Browse active and archived ads, compare creative formats and analyse the messaging brands use.";
+
  if(observer)observer.disconnect();
  showHeader();
  renderBrands();
  const intel=state.view==="intel", organic=state.view==="organic";
  const organicPanel=$("organic-activity");
  organicPanel.hidden=!organic;
- $("cards").hidden=intel||organic;
+ $("cards").hidden=(intel&&state.rows.length>0)||organic;
  $("pager").hidden=intel||organic;
  renderIntel();
- if(organic){setBar("hide");$("toolbar").style.display="none";$("metrics").hidden=true;window.renderOrganicActivity(organicPanel,state.brand,state.page,state.identity?.website,state.identity?.instagramHandle);return}
- if(intel){setBar("hide");renderPinbar();return}
+ if(state.view==="history"){setBar("hide");$("cards").innerHTML='<div style="grid-column:1/-1">'+adHistoryHTML(historyBrands())+'</div>';$("pager").innerHTML="";hydrateThumbs();renderPinbar();return}
+ if(organic){renderPinbar();setBar("hide");$("toolbar").style.display="none";$("metrics").hidden=true;
+  if(brandLookups.get(state.page)==="loading"){
+   organicPanel.dataset.brand="";organicPanel.innerHTML='<p role="status">Checking for a linked Instagram account…</p>';return;
+  }
+  window.renderOrganicActivity(organicPanel,state.brand,state.page,state.identity?.website,state.identity?.instagramHandle,workspaces.read().subsection);return}
+ if(intel&&state.rows.length){setBar("hide");renderPinbar();return}
  const all=state.view==="discover"||state.view==="saved"?shownRows():[],rows=all.slice(0,state.limit),hidden=all.length-rows.length;
- if(state.view==="insights"){setBar("hide");$("cards").innerHTML='<div style="grid-column:1/-1">'+messagingView()+'</div>';hydrateThumbs();$("pager").innerHTML="";$("toolbar").style.display="none";renderPinbar();return}
+ if(state.view==="insights"&&state.rows.length){setBar("hide");$("cards").innerHTML='<div style="grid-column:1/-1">'+messagingView()+'</div>';hydrateThumbs();$("pager").innerHTML="";$("toolbar").style.display="none";renderPinbar();return}
  if(state.view==="tracker"){const focused=document.activeElement,search=focused?.matches('#trkBrandQ,#trkCompQ')?{id:focused.id,start:focused.selectionStart,end:focused.selectionEnd}:null;setBar("hide");$("cards").innerHTML='<div style="grid-column:1/-1">'+trackerHTML()+'</div>';if(search){const input=$(search.id);if(input){input.focus({preventScroll:true});if(search.start!=null)input.setSelectionRange(search.start,search.end)}}hydrateThumbs();$("pager").innerHTML="";$("toolbar").style.display="none";showHeader();renderPinbar();return}
  if(state.view==="compare"){setBar("hide");$("cards").innerHTML='<div style="grid-column:1/-1">'+compareHTML()+'</div>';hydrateThumbs();$("pager").innerHTML="";$("toolbar").style.display="none";showHeader();renderPinbar();return}
- const blank=state.view==="saved"?empty("No saved ads yet.","Save a creative from an advertiser search to find it here."):state.adsFailed&&state.page?empty("Meta lookup failed","The Page was identified, but its ads could not be loaded. Try again in a moment.",identityLinks()):state.page&&/^\d{1,30}$/.test(state.page)?empty("No live ads found","Discover shows live ads only. To see available old or inactive ads, add this brand in My competitors, then select Current & past ads → Inactive.",'<a class="pill" href="/tracker">Go to My competitors →</a>'):empty("No ads to display.",state.brand?"Try a different platform filter or another advertiser.":"Search an advertiser above to begin.");
+ const blank=state.view==="saved"?empty("No saved ads yet.","Save a creative from an advertiser search to find it here."):state.adsFailed&&state.page?empty("Meta lookup failed","The Page was identified, but its ads could not be loaded. Try again in a moment.",identityLinks()):state.page&&/^\d{1,30}$/.test(state.page)?empty("Page found, no active UK ads","Meta has no active ads for this Page in the selected countries. It can still be the right advertiser.",identityLinks()+'<p><button class="linkbutton" data-view="history">Check this advertiser’s ad history</button></p><p><a href="/my-competitors/history">Browse ad history in My Competitors</a></p>'):empty("No ads to display.",state.brand?"Try a different platform filter or another advertiser.":"Search an advertiser above to begin.");
+ if(organicWorkspace&&!state.pick&&!state.loading){$("cards").innerHTML="";$("pager").innerHTML="";renderPinbar();return}
  $("cards").innerHTML=rows.length?rows.map(card).join(""):state.loading?loadingCards():(state.pick&&state.view==="discover"&&!state.loading?pickHTML():isStart()?startHTML():blank);
  renderPinbar();
- $("pager").innerHTML=hidden>0?'<button class="ghost" data-action="showmore">Show '+Math.min(25,hidden)+' more ads ('+hidden+' remaining)</button>':state.view==="discover"&&(state.cursor||state.needsPageStart)&&state.brand?'<button class="ghost" data-action="loadmore">Load more Meta ads</button>':"";
+ $("pager").innerHTML=hidden>0?'<button class="ghost" data-action="showmore">Show '+Math.min(25,hidden)+' more ads ('+hidden+' remaining)</button>':state.view==="discover"&&(state.cursor||state.needsPageStart)&&state.brand&&!state.loading?'<button class="ghost" data-action="loadmore">Load more Meta ads</button>':"";
  observeMedia();
 }
 function addBrands(rows){
@@ -470,9 +616,9 @@ function renderBrands(){
  $("advertiserSelect").addEventListener("change",e=>{
   const choice=state.choices.get(e.target.value);
   if(!choice||choice.id===state.page)return;
-  state.brand=choice.name;
+  retainPaid();state.brand=choice.name;state.identity=null;
   state.page=choice.id;state.limit=25;
-  void runSearch(state.query,choice.id);
+  openBrand(state.query,choice.id);
  });
 }
 async function request(path,method,body,signal){
@@ -553,18 +699,22 @@ async function runSearch(query,page="",after="",moreBrands=false,appendAds=false
    state.needsPageStart=false;
   }else{
    state.page=page;state.brand=rows[0]?.pageName||state.brand||q;
+   if(!after&&!appendAds&&rows.length&&data.nextCursor&&state.view==="discover"){
+    state.rows=rows;state.cursor=data.nextCursor;state.variations=variationCounts(rows);
+    renderCards();
+   }
    const seen=new Set(state.rows.map(ad=>ad.id));
    if(after||appendAds){state.rows=[...state.rows,...rows.filter(ad=>!seen.has(ad.id))];state.cursor=data.nextCursor||null}
    else{const full=await collectPageAds(q,page,controller.signal,rows,data.nextCursor||null);if(rid!==requestNumber)return;state.rows=full.rows;state.cursor=full.cursor}
    state.needsPageStart=false;
   }
-  state.lastSearchAt=Date.now();
+  state.lastSearchAt=Date.now();state.loadedPaid=state.page;state.paidCoverage=state.coverage;saveBrand();
   state.variations=variationCounts(state.rows);state.expanded=new Set();
   state.changes=after||appendAds?state.changes:compareWithLastVisit();
   if(state.page&&state.brand&&state.rows.length){rememberAdvertiser(state.page,state.brand,state.rows.length);rememberPageId(state.brand,state.page)}
   state.adsFailed=false;
-  feedback(state.rows.length?"":page?"No live ads found in the selected countries. Browse available past ads in My competitors.":"No matching advertiser pages returned. Try another search.");
-  busy(false);
+  feedback(state.rows.length?"":page?"Page found, no active UK ads in the selected countries.":"No matching advertiser pages returned. Try another search.");
+  busy(false);retainPaid();
   renderCards();
  }catch(err){
   if(controller.signal.aborted)return;
@@ -1010,7 +1160,7 @@ function trkClick(e){
   trk.mode=null;trk.target="";trk.removed=null;cmp.anim=true;toast(k==="replacebrand"?"Your brand is now "+name:"Now tracking "+name);
  }
  else if(k==="pick"){const r=addBrand({id,name});if(r==="limit"){toast("The "+PLAN.name+" plan tracks "+PLAN.brands+" brand"+(PLAN.brands===1?"":"s")+".");return}trk.mode=activeBrand()?.competitors.length?null:"edit"}
- else if(k==="add"){const ab=activeBrand();const r=setCompetitor(ab.id,{id,name},true);if(r==="full"){toast("Up to "+COMP_MAX+" competitors per brand.");return}if(r==="self"){toast("That’s your brand.");return}trk.mode=trk.mode==="addcomp"?null:"edit";toast("Added "+name)}
+ else if(k==="add"){const ab=activeBrand();const r=setCompetitor(ab.id,{id,name},true);if(r==="full"){toast("Up to "+COMP_MAX+" competitors per brand.");return}if(r==="self"){toast("That’s your brand.");return}trk.mode=trk.mode==="addcomp"?null:"edit";researchEvent("competitor_added",{entity_type:"advertiser"});toast("Added "+name)}
  else if(k==="rm"){removeTrackedCompetitor(activeBrand().id,id);if(trk.mode!=="edit")trk.mode=null}
  else if(k==="undo"){const r=undoTrackedCompetitor();if(r!=="ok"){toast(r==="full"?"Remove a competitor to make room before undoing.":"That competitor is already selected or the brand changed.");return}trk.mode=null}
  else if(k==="edit")trk.mode="edit";
@@ -1384,7 +1534,7 @@ function messagingCmpHTML(cols){
 }
 // Ad history is separate from cmp.data: benchmarks always use active ads only.
 const adHistory={page:'',status:'ALL',coverage:'',rows:[],cursor:null,loading:false,error:'',seq:0,limit:12};
-function historyBrands(){return compareBrands()}
+function historyBrands(){return TRACKER?compareBrands():selectedBrand()?[selectedBrand()]:[]}
 async function loadAdHistory(more=false){
  const brands=historyBrands();
  if(!brands.some(b=>b.id===adHistory.page))adHistory.page=brands[0]?.id||'';
@@ -1396,19 +1546,19 @@ async function loadAdHistory(more=false){
   const params=new URLSearchParams({page,q:page,status,coverage});
   if(more&&adHistory.cursor)params.set('after',adHistory.cursor);
   const data=await request('/api/ads?'+params,'GET',null,AbortSignal.timeout(30000));
-  if(seq!==adHistory.seq)return;
+  if(seq!==adHistory.seq||(!TRACKER&&state.page!==page))return;
   const seen=new Set(adHistory.rows.map(a=>a.id));
   for(const a of data.ads||[])if(a.pageId===page&&!seen.has(a.id)){seen.add(a.id);adHistory.rows.push(a);}
   adHistory.cursor=data.nextCursor||null;
   if(more)adHistory.limit+=12;
- }catch(e){if(seq!==adHistory.seq)return;adHistory.error=e.message||'Ads could not be loaded. Try again.';}
+ }catch(e){if(seq!==adHistory.seq||(!TRACKER&&state.page!==page))return;adHistory.error=e.message||'Ads could not be loaded. Try again.';}
  finally{if(seq===adHistory.seq){adHistory.loading=false;renderCards();}}
 }
 function adHistoryHTML(cols){
  const selected=cols.find(c=>c.id===adHistory.page);
  if(!selected||adHistory.coverage!==state.coverage){
   if(!selected)adHistory.page=cols[0]?.id||'';
-  if(!adHistory.loading)setTimeout(()=>loadAdHistory(),0);
+  if(!adHistory.loading)setTimeout(()=>{if(state.view==='history'||TRACKER&&cmp.tab==='history')void loadAdHistory();},0);
   return '<p role="status">Loading ad history…</p>';
  }
  const controls='<div class="history-controls"><label>Advertiser <select id="historyBrand" aria-label="Ad history advertiser">'+cols.map(c=>'<option value="'+esc(c.id)+'"'+(c.id===adHistory.page?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></label><div role="group" aria-label="Ad status">'+[['ACTIVE','Active'],['INACTIVE','Inactive'],['ALL','All ads']].map(([value,label])=>'<button type="button" class="ghost" data-history-status="'+value+'" aria-pressed="'+(adHistory.status===value)+'">'+label+'</button>').join('')+'</div><button class="ghost" data-history-action="refresh"'+(adHistory.loading?' disabled':'')+'>Refresh ads</button></div>';
@@ -1428,7 +1578,7 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('click',e=>{
  const open=e.target.closest('[data-history-page]');
- if(open){adHistory.page=open.dataset.historyPage;cmp.tab='history';void loadAdHistory();return;}
+ if(open){adHistory.page=open.dataset.historyPage;cmp.tab='history';if(TRACKER)routeTo('/my-competitors/history');void loadAdHistory();return;}
  const status=e.target.closest('[data-history-status]');
  if(status){adHistory.status=status.dataset.historyStatus;void loadAdHistory();return;}
  const action=e.target.closest('[data-history-action]');
@@ -1441,7 +1591,7 @@ function compareHTML(){
  const brands=compareBrands(),mine=myBrand();
  if(!brands.length)return '<div class="cmp-empty"><h3>Compare your brand with your competitors</h3><p><a href="/tracker">Set up My competitors →</a></p></div>';
  const need=brands.some(b=>{const d=cmp.data.get(b.id);return !d||d.status==="running"||d.status==="queued"});
- if(need&&!cmp.running)setTimeout(()=>loadCompare(false),0);
+ if(need&&!cmp.running&&cmp.tab!=="history")setTimeout(()=>loadCompare(false),0);
  const cols=brands.map(b=>{const c={...b,d:cmp.data.get(b.id)};c.b=bench(c);return c});
  {let k=0;cmp.colors=new Map(cols.map(c=>[c.id,c.mine?"#0071e3":BRAND_PAL[k++%BRAND_PAL.length]]))}
  const hint=!mine?'<p class="cmp-hint">Add your brand in <a href="/tracker">My competitors</a> to unlock the Opportunity Radar.</p>':'';
@@ -1959,6 +2109,7 @@ function adDetails(id){
  modal(a.pageName||"Ad creative",'<p>'+esc(a.title||"Meta advertising record")+'</p><div class="modalquote adtext">'+esc(a.copy||"No copy provided.")+'</div><div class="modal-row"><span>Meta Library ID</span><strong>'+esc(a.id)+'</strong></div><div class="modal-row"><span>Running since</span><strong>'+esc(formatDate(a.start))+'</strong></div><div class="modal-row"><span>Publisher platforms</span><strong>'+esc((a.platforms||[]).join(", ")||"Unknown")+'</strong></div><div class="modal-row"><span>UK reach</span><strong>'+esc(reach(a.reach))+'</strong></div>'+(()=>{const c=mediaCache.get(a.id)?.cta;if(!c)return '';return (ctaLabel(c)?'<div class="modal-row"><span>Button</span><strong>'+esc(ctaLabel(c))+'</strong></div>':'')+(c.url?'<div class="modal-row"><span>Landing page</span><strong><a href="'+esc(c.url)+'" target="_blank" rel="noopener noreferrer nofollow">'+esc(ctaPath(c.url).slice(0,60))+' ↗</a></strong></div>':'')})()+(()=>{const gm=state.groupMeta?.get(a.id);return gm&&gm.n>1?'<div class="modal-row"><span>Same copy runs as</span><strong>'+gm.n+' ads</strong></div>':''})()+'<div class="modal-row"><span>Creative format</span><strong>'+esc(a.format||"Unknown")+'</strong></div><p class="notice">UK reach is reported when provided by the API and is not ad spend or performance.</p><div class="modal-acts"><button class="pill" data-action="remix" data-id="'+esc(a.id)+'" data-rpage="'+esc(a.pageId||state.page||"")+'" data-name="'+esc(a.pageName||state.brand||"")+'">✦ Remix this ad</button><a class="ghost" href="'+metaUrl(a.id)+'" target="_blank" rel="noopener noreferrer">View on Meta ↗</a></div>');
 }
 function compareView(){
+ researchEvent("competitor_comparison_started",{entity_type:"advertiser"});
  const items=Array.from(state.compare.values());if(!items.length)return;
  modal("Creative comparison",'<p>Review ad messaging side by side. No conversion or spend data is implied.</p><div class="cmpcols">'+items.map(a=>'<div class="cmpcol"><h4>'+esc(a.pageName||"Advertiser")+'</h4><p><strong>'+esc(a.title||"Ad creative")+'</strong></p><p class="adtext">'+esc(a.copy||"")+'</p><p>Since '+esc(formatDate(a.start))+'</p></div>').join("")+'</div>');
 }
@@ -1966,6 +2117,12 @@ function setView(view){
  if(view==="compare"&&!TRACKER){location.href="/tracker";return}
  if(TRACKER&&view!=="tracker"){location.href=view==="discover"?"/":"/?view="+encodeURIComponent(view);return}
  state.view=view;
+ if(!TRACKER&&["discover","intel","insights","saved","history"].includes(view)){
+  const brand=selectedBrand();
+  if(brand&&view!=="saved")paidViews.set(brand.id,view);
+  routeTo(workspaces.brandPath("paid-media",brand,view));
+  if(brand&&view!=="saved"&&view!=="history"&&(state.loadedPaid!==brand.id||Date.now()-state.lastSearchAt>=300000)&&!state.loading)void runSearch(state.query,brand.id);
+ }
  $("brands").hidden=true;
  if(view==="saved")feedback("Your saved creative records are stored locally in this browser. For an up-to-date ad, open its official Meta link.");
  else if(view==="intel"||view==="insights"||view==="compare")feedback("");
@@ -2128,7 +2285,7 @@ function onSearchInput(){
     }catch{}
    }
    // Category research is only a fallback when there is no exact advertiser.
-   if(!exact&&suggest.items.length<4&&canonicalName(term).length>=4){
+   if(area()!=="organic-social"&&!exact&&suggest.items.length<4&&canonicalName(term).length>=4){
     renderSuggest(suggest.items.length?"":"loading");
     const cat=await fetchCategorySuggestions(term);
     if($("searchInput").value.trim()!==term)return;
@@ -2149,9 +2306,10 @@ function chooseSuggestion(i){
  $("searchInput").value=s.name;renderSuggest("hide");clearTimeout(suggest.timer);
  if(!s.id){searchClient(s.name);$("research").scrollIntoView({behavior:"smooth"});return}
  state.view="discover";state.filter="all";state.limit=25;state.theme="";state.revealAll=false;
+ retainPaid();discoveryController?.abort();requestController?.abort();requestNumber++;state.pick=null;state.identity=s;researchEvent("brand_search",{search_status:"selected"});
  state.query=s.name;state.brand=s.name;state.page=s.id;state.discoveryCursor=null;state.canFindAlternates=true;
  state.choices.clear();for(const o of suggest.items)if(o.id)state.choices.set(o.id,{id:o.id,name:o.name,count:o.count});
- void runSearch(s.name,s.id);
+ openBrand(s.name,s.id);
  $("research").scrollIntoView({behavior:"smooth"});
 }
 $("searchInput").addEventListener("input",onSearchInput);
@@ -2171,13 +2329,13 @@ $("searchForm").addEventListener("submit",e=>{
  searchClient($("searchInput").value);
  $("research").scrollIntoView({behavior:"smooth"});
 });
-$("coverage").addEventListener("change",e=>{state.coverage=e.target.value;if(state.view==="tracker"||state.view==="compare")renderCards();else if(state.query)searchClient(state.query)});
+$("coverage").addEventListener("change",e=>{state.coverage=e.target.value;if(state.view==="tracker"||state.view==="compare")renderCards();else if(area()==="paid-media"&&state.page){state.loadedPaid="";routeTo(location.pathname,true);researchEvent("filter_applied");void runSearch(state.query,state.page)}});
 $("sort").value=state.sort;
 $("sort").addEventListener("change",e=>{state.sort=e.target.value;state.limit=25;renderCards()});
-document.addEventListener("keydown",e=>{const t=e.target.closest&&e.target.closest(".viewtab");if(!t||!["ArrowLeft","ArrowRight"].includes(e.key))return;const tabs=[...document.querySelectorAll(".viewtab")];const next=tabs[(tabs.indexOf(t)+(e.key==="ArrowRight"?1:-1)+tabs.length)%tabs.length];if(next){e.preventDefault();setView(next.dataset.view);requestAnimationFrame(()=>document.querySelector('.viewtab[aria-selected="true"]')?.focus())}});
+document.addEventListener("keydown",e=>{const t=e.target.closest&&e.target.closest(".viewtab[data-view]");if(!t||!["ArrowLeft","ArrowRight"].includes(e.key))return;const tabs=[...document.querySelectorAll(".viewtab[data-view]")];const next=tabs[(tabs.indexOf(t)+(e.key==="ArrowRight"?1:-1)+tabs.length)%tabs.length];if(next){e.preventDefault();setView(next.dataset.view);requestAnimationFrame(()=>document.querySelector('.viewtab[aria-selected="true"]')?.focus())}});
 document.addEventListener("click",e=>{
  let b=e.target.closest("[data-query]");if(b){$("searchInput").value=b.dataset.query;searchClient(b.dataset.query);$("research").scrollIntoView({behavior:"smooth"});return}
- b=e.target.closest("[data-page]");if(b&&TRACKER){location.href="/?"+new URLSearchParams({page:b.dataset.page,name:b.dataset.name||""});return}if(b){if(state.view==="compare"){state.view="discover";if(b.dataset.page===state.page&&state.rows.length){renderCards();return}}if(b.dataset.page!==state.page||(!state.rows.length&&!state.loading)){if(state.pick){const chosen=state.pick.items.find(x=>x.id===b.dataset.page);if(chosen)state.identity=chosen;state.choices.clear();for(const it of state.pick.items)if(it.id)state.choices.set(it.id,{id:it.id,name:it.name,count:it.adCount||it.mentions||it.count||0})}state.brand=b.dataset.name;state.page=b.dataset.page;state.adsFailed=false;runSearch(state.query||state.brand,state.page);}return}
+ b=e.target.closest("[data-page]");if(b&&TRACKER){location.href="/?"+new URLSearchParams({page:b.dataset.page,name:b.dataset.name||""});return}if(b){retainPaid();if(state.view==="compare"){state.view="discover";if(b.dataset.page===state.page&&state.rows.length){renderCards();return}}if(b.dataset.page!==state.page||(!state.rows.length&&!state.loading)){if(state.pick){const chosen=state.pick.items.find(x=>x.id===b.dataset.page);if(chosen)state.identity=chosen;state.choices.clear();for(const it of state.pick.items)if(it.id)state.choices.set(it.id,{id:it.id,name:it.name,count:it.adCount||it.mentions||it.count||0})}state.brand=b.dataset.name;state.page=b.dataset.page;state.adsFailed=false;openBrand(state.query||state.brand,state.page);}return}
  b=e.target.closest("[data-view]");if(b){
   const tab=b.matches(".viewtab");
   setView(b.dataset.view);
@@ -2189,7 +2347,7 @@ document.addEventListener("click",e=>{
  b=e.target.closest("[data-filter]");if(b){
   const fromIntel=state.view==="intel",key=b.dataset.filter;
   state.filter=b.closest(".creative-mix")&&!b.hasAttribute("data-mix-go")&&key===state.filter?"all":key;
-  state.limit=25;
+  state.limit=25;researchEvent("filter_applied");
   // On Intelligence, the donut filters in place: highlight the slice and preview its ads
   // under the chart, instead of jumping to the Ads tab.
   const mixCard=b.closest(".creative-mix");
@@ -2204,7 +2362,7 @@ document.addEventListener("click",e=>{
  }
  b=e.target.closest("[data-action]");if(!b)return;
  const {action,id}=b.dataset;
- if(action==="detail")adDetails(id);
+ if(action==="detail"){researchEvent("ad_detail_view",{entity_type:"ad"});adDetails(id)}
  if(action==="remix"){openRemix({id,page:b.dataset.rpage||"",name:b.dataset.name||""});return}
  if(action==="remixcopy"){copyRemix(b);return}
  if(action==="save"){const a=findAd(id);if(a){const was=state.saved.has(id);if(was)state.saved.delete(id);else state.saved.set(id,a);save();renderCards();toast(was?"Removed from saved ideas":"Saved to your ideas ♥");if(!was)document.querySelectorAll('[data-action="save"][data-id="'+id+'"]').forEach(el=>{el.classList.add("pop");setTimeout(()=>el.classList.remove("pop"),500)});}}
@@ -2212,7 +2370,7 @@ document.addEventListener("click",e=>{
  if(action==="mybrand")toggleMine();
  if(action==="unpin")unpin(b.dataset.id);
  if(action==="cmpreload"){cmp.data.clear();loadCompare(true)}
- if(action==="cmptab"){const t=b.dataset.tab;if(t&&t!==cmp.tab){cmp.tab=t;cmp.anim=true;state.view=TRACKER?"tracker":"compare";renderCards();document.querySelector(".cmp-tabs")?.scrollIntoView({block:"nearest",behavior:"smooth"})}}
+ if(action==="cmptab"){const t=b.dataset.tab;if(t&&t!==cmp.tab){if(TRACKER)routeTo(t==="overview"?"/my-competitors":"/my-competitors/"+t);cmp.tab=t;cmp.anim=true;state.view=TRACKER?"tracker":"compare";renderCards();document.querySelector(".cmp-tabs")?.scrollIntoView({block:"nearest",behavior:"smooth"})}}
  if(action==="cmpmode"){cmp.mode=b.dataset.mode==="count"?"count":"share";renderCards()}
  if(action==="cmpsort"){const k=b.dataset.sort;cmp.sort=cmp.sort===k?"":k;renderCards()}
  if(action==="compare"){const a=findAd(id);if(a){if(state.compare.has(id))state.compare.delete(id);else if(state.compare.size<3)state.compare.set(id,a);else{error("Select up to three ads to compare.");return}renderCards();}}
@@ -2234,15 +2392,46 @@ document.addEventListener("keydown",e=>{if(e.key!=="ArrowDown"&&e.key!=="ArrowUp
 $("compareOpen").onclick=compareView;
 $("compareClear").onclick=()=>{state.compare.clear();renderCards()};
 document.addEventListener("click",trkClick);document.addEventListener("input",trkInput);initAuth();
-renderCards();if(TRACKER&&(!tracker().brands.length||!activeBrand()?.competitors.length))trkFocus();if(!TRACKER)health();
+function updateWorkspaceLinks(){
+ const brand=selectedBrand();
+ for(const link of document.querySelectorAll("a[data-workspace]")){
+  const target=link.dataset.workspace;
+  if(["paid-media","organic-social"].includes(target))link.href=workspaces.brandPath(target,brand,target==="paid-media"?paidViews.get(brand?.id)||"discover":"organic");
+ }
+}
+document.addEventListener("pointerover",updateWorkspaceLinks);
+document.addEventListener("focusin",updateWorkspaceLinks);
+document.addEventListener("click",event=>{
+ const section=event.target.closest("a[data-organic-section]");
+ if(section&&event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.altKey&&!event.shiftKey){
+  event.preventDefault();routeTo(section.pathname);void applyRoute();document.querySelector("[data-organic-section][aria-current]")?.focus();return;
+ }
+ const link=event.target.closest("a[data-workspace]");
+ const target=link?.dataset.workspace;
+ if(!["home","paid-media","organic-social"].includes(target)||TRACKER||event.button!==0||event.metaKey||event.ctrlKey||event.altKey||event.shiftKey)return;
+ if(target==="home"){if(area()==="home")event.preventDefault();return}
+ event.preventDefault();updateWorkspaceLinks();
+ routeTo(link.pathname);void applyRoute();
+});
+function syncTrackerSection(){
+ const {subsection}=workspaces.read();
+ cmp.tab=["mix","activity","messaging","remix","history"].includes(subsection)?subsection:"overview";
+ workspaces.refreshNav();renderCards();
+}
+addEventListener("popstate",()=>{if(TRACKER)syncTrackerSection();else void applyRoute()});
+if(TRACKER)syncTrackerSection();
+if(!TRACKER&&workspaces.read().id)void applyRoute();
+else{workspaces.refreshNav();renderCards();if(area()==="organic-social")feedback("Search for a brand to find its Instagram account.");}
+if(TRACKER&&(!tracker().brands.length||!activeBrand()?.competitors.length))trkFocus();
+if(!TRACKER&&area()!=="organic-social")health();
 // Deep links from other pages: /?page=PAGE_ID&name=Brand or /?q=brand
 {const p=new URLSearchParams(location.search),pg=p.get("page")||"",nm=(p.get("name")||"").slice(0,120),q=(p.get("q")||"").slice(0,120);
- if(/^\d{1,30}$/.test(pg)){state.brand=nm;state.page=pg;state.query=nm||pg;state.choices.set(pg,{id:pg,name:nm||"Advertiser",count:0});if(nm)rememberPageId(nm,pg);void runSearch(nm||pg,pg);setTimeout(()=>$("cards")?.scrollIntoView({behavior:"smooth"}),300)
+ if(/^\d{1,30}$/.test(pg)){state.brand=nm;state.page=pg;state.query=nm||pg;state.choices.set(pg,{id:pg,name:nm||"Advertiser",count:0});if(nm)rememberPageId(nm,pg);saveBrand();routeTo(workspaces.brandPath("paid-media",selectedBrand(),"discover"),true);void runSearch(nm||pg,pg);setTimeout(()=>$("cards")?.scrollIntoView({behavior:"smooth"}),300)
   // From the Chrome extension: "Pin as a competitor" (do=pin) pins once sign-in has been checked.
   if(p.get("do")==="pin"){let n=0;const go=()=>{if(typeof auth!=="undefined"&&auth.checking&&n++<40){setTimeout(go,250);return}if(state.page===pg&&!isFollowed(pg))toggleFollow()};setTimeout(go,600)}}
  else if(q){const i=$("searchInput");if(i)i.value=q;searchClient(q)}
  const vw=p.get("view");if(!pg&&!q&&(vw==="saved"||vw==="insights"))setView(vw);
- if(pg||q||vw)history.replaceState(null,"",location.pathname);}
+ if((pg||q||vw)&&location.search)history.replaceState(null,"",location.pathname);}
 })();
 // ---- Page polish: glass header, tile glow, hover-to-play video ----
 (function(){

@@ -20,6 +20,7 @@
     script.async = true;
     script.src = "https://www.googletagmanager.com/gtag/js?id=" + measurementId;
     document.head.appendChild(script);
+    window.adsnoopWorkspaces?.consentGranted();
   }
   function choose(value) {
     try { localStorage.setItem(choiceKey, value); } catch {}

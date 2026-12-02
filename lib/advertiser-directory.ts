@@ -23,7 +23,8 @@ async function trackedBrands(){
  return tracked;
 }
 
-type Page = {id:string; name:string; alias?:string; category?:string; seen:string[]; lastSeen:number};
+type SocialEvidence = {website?:string;instagramHandle?:string;verifiedAt:number};
+type Page = {social?:SocialEvidence;id:string; name:string; alias?:string; category?:string; seen:string[]; lastSeen:number};
 const LIMIT = 1500, SAMPLE = 100;
 let pages = new Map<string,Page>(), pending = new Map<string,Page>();
 let refreshed = 0, task:Promise<void>|undefined, timer:ReturnType<typeof setTimeout>|undefined;
@@ -31,7 +32,8 @@ let refreshed = 0, task:Promise<void>|undefined, timer:ReturnType<typeof setTime
 function merge(map:Map<string,Page>, p:Page) {
  const old=map.get(p.id);
  const latest=old && old.lastSeen>p.lastSeen ? old : p;
- map.set(p.id,{...latest, alias:latest.alias||old?.alias||p.alias, category:latest.category||old?.category||p.category,
+ const social = (old?.social?.verifiedAt ?? 0) > (p.social?.verifiedAt ?? 0) ? old?.social : p.social;
+ map.set(p.id,{...latest, social, alias:latest.alias||old?.alias||p.alias, category:latest.category||old?.category||p.category,
   seen:[...new Set([...(old?.seen||[]),...p.seen])].slice(-SAMPLE)});
  if(map.size>LIMIT){
   const oldest=[...map.values()].sort((a,b)=>a.lastSeen-b.lastSeen)[0];
@@ -67,9 +69,9 @@ function refresh(){
  if(!task)task=sync().catch(()=>{}).finally(()=>{task=undefined;if(pending.size)schedule(5000);});
  return task;
 }
-export function observePage(id:string,name:string,seen:string[]=[],alias?:string,category?:string){
+export function observePage(id:string,name:string,seen:string[]=[],alias?:string,category?:string,social?:SocialEvidence){
  if(!idOK(id)||!name||name.length>160)return;
- const p={id,name,alias,category,seen:seen.filter(idOK).slice(0,SAMPLE),lastSeen:Date.now()};
+ const p={id,name,alias,category,social,seen:seen.filter(idOK).slice(0,SAMPLE),lastSeen:Date.now()};
  merge(pages,p);
  if(storeReady){merge(pending,p);schedule(1000);}
 }
