@@ -3,7 +3,7 @@ import mappings from '@/content/organic/instagram-accounts.json';
 import { directoryPage } from '@/lib/advertiser-directory';
 import { websiteInstagram } from '@/lib/advertiser-discovery';
 import { LookupError, handlePattern, instagramProfile } from '@/lib/instagram-discovery';
-import { candidateHandles, scopeOf, siteKey, splitBrand } from '@/lib/instagram-match';
+import { brandKey, candidateHandles, scopeOf, siteKey, splitBrand } from '@/lib/instagram-match';
 
 type Mapping = {handle: string; igId?: string; evidence?: string};
 const sites = new Map<string, {handle?: string; expires: number}>();
@@ -50,6 +50,8 @@ export async function GET(request: Request) {
   if (confirmed) checks.delete(confirmed.handle);
   let connection = '';
   const brandSite = siteKey(host);
+  const keys = [base, brandKey(name.split(/\s+&\s+/)[0])].filter(key => key.length >= 2);
+  const namesBrand = (value: string) => { const key = brandKey(value); return keys.some(k => key.startsWith(k) || k.startsWith(key) && key.length >= 3); };
   let suggestions = (await Promise.all([...checks].slice(0, 5).map(async handle => {
     try {
       const profile = await instagramProfile(handle);
@@ -59,7 +61,11 @@ export async function GET(request: Request) {
       if (error instanceof LookupError && error.reason !== 'unsupported') connection ||= error.reason;
       return null;
     }
-  }))).filter(item => item !== null);
+  }))).filter(item => item !== null)
+    // A username match whose profile name isn't the brand (e.g. a person
+    // called Hammonds) is not worth suggesting unless it links to the site.
+    .filter(item => item.linksSite || namesBrand(item.name || item.handle))
+    .map(item => namesBrand(item.name || '') ? item : {...item, scope: 'related' as const, region: undefined});
   // An Instagram profile whose own website link is the advertiser's website is
   // a verified connection. Only a global profile is confirmed this way; a
   // regional one stays a labelled suggestion.
