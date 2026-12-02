@@ -9,6 +9,7 @@ export type FoundAdvertiser = {
   name: string;
   handle?: string;
   website?: string;
+  instagramHandle?: string;
   category?: string;
   evidence: string;
   confidence: 'verified' | 'probable';
@@ -30,7 +31,7 @@ export type DiscoveryResult = {
 };
 type PageRef = {id?: string; handle?: string};
 type AdPage = {id: string; name: string; adCount: number; ownDomain: boolean};
-type SiteHit = {host: string; names: string[]; category?: string; pages: PageRef[]; domainConfirmed: boolean; image?: string};
+type SiteHit = {host: string; names: string[]; category?: string; pages: PageRef[]; domainConfirmed: boolean; image?: string; instagramHandle?: string};
 type DirectoryPage = {id: string; name: string; alias?: string; category?: string; /** The tracked brand name, when the Page is on the curated UK brand list. */ curated?: string};
 
 const DROP = new Set(['uk', 'ltd', 'limited', 'plc', 'inc', 'llp', 'co', 'official', 'online', 'gb']);
@@ -283,6 +284,16 @@ export function brandMark(html: string, host: string) {
   return undefined;
 }
 
+function officialInstagram(html: string) {
+  const profiles = new Set<string>();
+  const reserved = new Set(['accounts','about','direct','explore','p','reel','reels','stories','tv','share','legal','challenge','web','privacy','press']);
+  for (const [, href] of html.matchAll(/<a\b[^>]*\shref\s*=\s*["']([^"']+)["']/gi)) {
+    const handle = href.match(/^(?:https:)?\/\/(?:www\.)?instagram\.com\/([a-z0-9._]{1,30})\/?(?:[?#].*)?$/i)?.[1].toLowerCase();
+    if (handle && !reserved.has(handle)) profiles.add(handle);
+  }
+  return profiles.size === 1 ? [...profiles][0] : undefined;
+}
+
 export function readOfficialSite(html: string, finalHost: string, requestedHost: string, query: string): SiteHit | null {
   const slugs = slugForms(query).map(s => s.replace(/-/g, '')).filter(s => s.length >= 4);
   const label = hostLabel(finalHost);
@@ -312,7 +323,7 @@ export function readOfficialSite(html: string, finalHost: string, requestedHost:
   const pages = (fitting.length ? fitting : parsed.slice(0, 1)).slice(0, 4);
   const category = names.find(n => nameMatch(query, n) === 'none' && !slugs.some(s => compactName(n).includes(s)));
   const matched = names.filter(n => nameMatch(query, n) !== 'none' || slugs.some(s => compactName(n).includes(s)));
-  return {host: finalHost.replace(/^www\./, ''), names: matched.length ? matched : names.slice(0, 1), category: category?.slice(0, 80), pages, domainConfirmed: true, image: brandMark(html, finalHost)};
+  return {host: finalHost.replace(/^www\./, ''), names: matched.length ? matched : names.slice(0, 1), category: category?.slice(0, 80), pages, domainConfirmed: true, image: brandMark(html, finalHost), instagramHandle: officialInstagram(html)};
 }
 
 function humanize(handle?: string) {
@@ -337,6 +348,7 @@ function attachHandle(handle: string, name: string) {
 }
 
 type Draft = {
+  instagramHandles?: Set<string>;
   id: string;
   name: string;
   handle?: string;
@@ -426,6 +438,9 @@ export function decide(query: string, input: {
       if (!draft.website) draft.website = website;
       if (!draft.category && site.category) draft.category = site.category;
       if (!draft.image && site.image) draft.image = site.image;
+      if (site.instagramHandle && (linked.has(draft.id) || ownsDomain && draft.ownDomain)) {
+        (draft.instagramHandles ??= new Set()).add(site.instagramHandle);
+      }
       if (site.category && !draft.bits.includes(site.category)) draft.bits.push(site.category);
     }
   }
@@ -440,7 +455,7 @@ export function decide(query: string, input: {
     const adsBit = d.adCount == null ? '' : d.adCount > 0 ? `${d.adCount} active UK ads in the first results` : '';
     const evidence = [...d.bits, d.handle ? `@${d.handle}` : '', d.category && !d.bits.includes(d.category) ? d.category : '', adsBit].filter(Boolean).join(' · ').slice(0, 280);
     const picture = /^\d{3,30}$/.test(d.id) ? `https://graph.facebook.com/${d.id}/picture?type=square&width=128&height=128` : undefined;
-    return {id: d.id, name: d.name, handle: d.handle, website: d.website, category: d.category?.slice(0, 60), picture, logo: d.image, evidence, confidence, activeAds: d.adCount == null ? null : d.adCount > 0, adCount: d.adCount ?? undefined};
+    return {id: d.id, name: d.name, handle: d.handle, website: d.website, instagramHandle: confidence === 'verified' && d.instagramHandles?.size === 1 ? [...d.instagramHandles][0] : undefined, category: d.category?.slice(0, 60), picture, logo: d.image, evidence, confidence, activeAds: d.adCount == null ? null : d.adCount > 0, adCount: d.adCount ?? undefined};
   }).sort((a, b) => Number(b.confidence === 'verified') - Number(a.confidence === 'verified') || Number(b.activeAds === true) - Number(a.activeAds === true) || (b.adCount || 0) - (a.adCount || 0) || a.name.localeCompare(b.name));
   const pool = advertisers.filter(a => a.id || a.handle);
   const sources = [input.sites.length ? 'official-website' : '', input.ads.length ? 'ad-library' : '', (input.directory || []).length ? 'directory' : ''].filter(Boolean);

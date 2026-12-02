@@ -12,7 +12,7 @@
     if(text!=null)el.textContent=text;
     return el;
   }
-  window.renderOrganicActivity = (panel, brand, page, website) => {
+  window.renderOrganicActivity = (panel, brand, page, website, officialHandle) => {
     if (panel.dataset.brand===page && panel.childElementCount) return;
     panel.dataset.brand=page;
     panel.replaceChildren();
@@ -22,7 +22,7 @@
     settings.append(node('summary','Change Instagram account'));
     let host='';
     try { host=new URL(website).hostname.replace(/^www\./,''); } catch {}
-    const verified=knownHandles.get(host);
+    const verified=officialHandle || knownHandles.get(host);
     const label=node('label','Instagram username ');
     const input=node('input');
     input.placeholder='@username';

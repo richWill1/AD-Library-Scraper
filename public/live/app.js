@@ -427,7 +427,7 @@ function renderCards(){
  $("cards").hidden=intel||organic;
  $("pager").hidden=intel||organic;
  renderIntel();
- if(organic){setBar("hide");$("toolbar").style.display="none";$("metrics").hidden=true;window.renderOrganicActivity(organicPanel,state.brand,state.page,state.identity?.website);return}
+ if(organic){setBar("hide");$("toolbar").style.display="none";$("metrics").hidden=true;window.renderOrganicActivity(organicPanel,state.brand,state.page,state.identity?.website,state.identity?.instagramHandle);return}
  if(intel){setBar("hide");renderPinbar();return}
  const all=state.view==="discover"||state.view==="saved"?shownRows():[],rows=all.slice(0,state.limit),hidden=all.length-rows.length;
  if(state.view==="insights"){setBar("hide");$("cards").innerHTML='<div style="grid-column:1/-1">'+messagingView()+'</div>';hydrateThumbs();$("pager").innerHTML="";$("toolbar").style.display="none";renderPinbar();return}
