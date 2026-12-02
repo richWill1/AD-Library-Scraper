@@ -26,6 +26,7 @@
   let lastPath = '';
   let previousLocation = '';
   let previousArea = '';
+  let lastBrandTab = '';
   function emit(name, parameters = {}) {
     window.dispatchEvent(new CustomEvent('adsnoop:analytics', {detail:{name, parameters}}));
     if (location.hostname !== 'adsnoop.co.uk' || !analyticsReady || name === 'page_view') return;
@@ -58,6 +59,14 @@
     if (previousArea && previousArea !== route.area && [previousArea,route.area].every(area => ['paid-media','organic-social'].includes(area))) {
       emit('platform_switch', {...context, previous_section:previousArea.replaceAll('-','_'), destination_section:context.intelligence_area});
     }
+    // One brand_tab_view per arrival at a brand's Paid Ads or Organic Instagram
+    // view: direct landings, tab switches and back/forward all count; moving
+    // between sections inside the same view does not. brand_id is the public
+    // Facebook Page ID that every brand URL already carries.
+    const tab = route.id && {'paid-media':'paid_ads', 'organic-social':'organic_instagram'}[route.area];
+    const tabKey = tab ? tab + ':' + route.id : '';
+    if (tab && tabKey !== lastBrandTab) emit('brand_tab_view', {tab, brand_id: route.id});
+    lastBrandTab = tabKey;
     previousLocation = pageLocation;
     previousArea = route.area;
   }
@@ -94,5 +103,5 @@
       renderCommerce();
     });
   }
-  window.adsnoopWorkspaces = {read, brandPath, emit, refreshNav, renderCommerce, consentGranted() {analyticsReady = true; previousLocation = ''; previousArea = ''; measure(true);}};
+  window.adsnoopWorkspaces = {read, brandPath, emit, refreshNav, renderCommerce, consentGranted() {analyticsReady = true; previousLocation = ''; previousArea = ''; lastBrandTab = ''; measure(true);}};
 })();

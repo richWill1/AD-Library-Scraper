@@ -44,7 +44,7 @@ export async function disconnect(user: string) {
 }
 
 export class OrganicError extends Error {
-  constructor(message: string, public status: number) { super(message); }
+  constructor(message: string, public status: number, public metaCode?: number, public metaSubcode?: number) { super(message); }
 }
 export async function graph(path: string, params: Record<string,string>, token = '') {
   const res = await metaFetch('https://graph.facebook.com/' + version + '/' + path + '?' + new URLSearchParams(params), {
@@ -53,10 +53,11 @@ export async function graph(path: string, params: Record<string,string>, token =
   const body = await res.json();
   if (!res.ok || body.error) {
     const code = body.error?.code;
-    if (code === 190) throw new OrganicError('Your Meta connection has expired. Reconnect to continue.', 403);
+    const subcode = body.error?.error_subcode;
+    if (code === 190) throw new OrganicError('Your Meta connection has expired. Reconnect to continue.', 403, code, subcode);
     if ([10, 200].includes(code)) throw new OrganicError('Meta has not granted access to this content. Check the Pages and permissions selected when connecting.', 403);
     if ([4,17,32,613].includes(code) || res.status === 429) throw new OrganicError('Meta is limiting requests. Try again later.', 429);
-    throw new OrganicError('Meta could not return this content. Try again later.', 502);
+    throw new OrganicError('Meta could not return this content. Try again later.', 502, code, subcode);
   }
   return body;
 }
