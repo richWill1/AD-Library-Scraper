@@ -34,3 +34,6 @@
 @media(max-width:540px){.commerce-workspace .tt-tabs{margin-inline:-4px}.tt-card,.tt-form{padding:14px}}
 .tt-player{display:block;width:min(100%,320px);height:480px;margin:12px auto;border:0;border-radius:12px;background:var(--paper)}
 @media(max-width:540px){.tt-player{height:400px}}
+
+.tt-source{display:inline-block;color:var(--blue);font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.tt-section > .tt-grid + .tt-button{margin-top:12px}
