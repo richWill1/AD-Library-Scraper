@@ -9,6 +9,7 @@ const livePages = {
   "/black-friday-ads": "black-friday",
   "/meta-updates": "meta-updates",
   "/privacy": "privacy",
+  "/information-security": "information-security",
   "/terms": "terms",
   "/data-deletion": "data-deletion",
 };
