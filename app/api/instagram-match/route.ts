@@ -4,6 +4,7 @@ import { directoryPage } from '@/lib/advertiser-directory';
 import { websiteInstagram } from '@/lib/advertiser-discovery';
 import { LookupError, handlePattern, instagramProfile } from '@/lib/instagram-discovery';
 import { brandKey, candidateHandles, scopeOf, siteKey, splitBrand } from '@/lib/instagram-match';
+import { pageInstagram, searchInstagram } from '@/lib/instagram-web';
 
 type Mapping = {handle: string; igId?: string; evidence?: string; scope?: 'global' | 'regional'};
 const sites = new Map<string, {handles: string[]; expires: number}>();
@@ -47,7 +48,14 @@ export async function GET(request: Request) {
     }
   }
 
-  const checks = new Set([...onSite, ...candidateHandles(name, host, category)]);
+  // Real sources first: the Page's linked Instagram account and a web search
+  // for the brand's Instagram. Guessed usernames fill the rest of the list.
+  let linked: string[] = [], searched: string[] = [];
+  if (!confirmed) {
+    [linked, searched] = await Promise.all([pageInstagram(page), searchInstagram(name)]);
+    if (linked.length) confirmed = {handle: linked[0], evidence: 'Linked to ' + name + '’s Facebook Page', source: 'page'};
+  }
+  const checks = new Set([...onSite, ...searched, ...candidateHandles(name, host, category)]);
   // A regional confirmed account never hides the global one: offer it too.
   if (confirmed && confirmed.source !== 'curated' && scopeOf(confirmed.handle, base).scope === 'regional') checks.add(base);
   if (confirmed) checks.delete(confirmed.handle);
@@ -68,16 +76,16 @@ export async function GET(request: Request) {
         const linksSite = !!brandSite && siteKey(profile.website) === brandSite;
         const scope = scopeOf(username, base);
         return {handle: username, igId: profile.id, name: profile.name, followers: profile.followers_count, picture: profile.profile_picture_url,
-          linksSite, onSite: onSite.includes(username), nameMatches,
-          ...(nameMatches || linksSite ? scope : {scope: 'related' as const})};
+          linksSite, onSite: onSite.includes(username), found: searched.includes(username), nameMatches,
+          ...(nameMatches || linksSite || searched.includes(username) ? scope : {scope: 'related' as const})};
       } catch (error) {
         if (error instanceof LookupError && error.reason !== 'unsupported') connection ||= error.reason;
         return null;
       }
     })));
   }
-  const rank = (item: {linksSite: boolean; onSite: boolean; nameMatches: boolean; followers?: number}) =>
-    (item.linksSite ? 4 : 0) + (item.onSite ? 2 : 0) + (item.nameMatches ? 1 : 0);
+  const rank = (item: {linksSite: boolean; onSite: boolean; found: boolean; nameMatches: boolean; followers?: number}) =>
+    (item.linksSite ? 4 : 0) + (item.onSite ? 2 : 0) + (item.found ? 2 : 0) + (item.nameMatches ? 1 : 0);
   let suggestions = Array.from(new Map(found.filter(item => item !== null).map(item => [item.handle, item])).values())
     .sort((a, b) => rank(b) - rank(a) || (b.followers || 0) - (a.followers || 0)).slice(0, 6);
   // An Instagram profile whose own website link is the advertiser's website is
