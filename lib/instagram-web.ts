@@ -2,12 +2,11 @@ import { graph } from '@/lib/organic';
 import { handlePattern } from '@/lib/instagram-discovery';
 
 // Finds Instagram usernames a brand really uses, from sources that list them:
-// a web search for the brand's Instagram, and the Instagram account linked to
-// its Facebook Page. Results are only candidates: every one is still checked
+// a web search for the brand's Instagram (when a search key is set), and the
+// Instagram account linked to its Facebook Page. Results are only candidates: every one is still checked
 // with Business Discovery before it is offered.
 const memo = new Map<string, {handles: string[]; expires: number}>();
 const RESERVED = new Set(['p', 'reel', 'reels', 'tv', 'stories', 'explore', 'accounts', 'about', 'developer', 'legal', 'direct', 'web', 'popular', 'tags', 'locations']);
-const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36';
 
 async function remember(key: string, work: () => Promise<string[]>) {
   const hit = memo.get(key);
@@ -29,35 +28,20 @@ export function instagramHandlesIn(text: string) {
   return out;
 }
 
-async function page(url: string) {
-  const res = await fetch(url, {headers: {'User-Agent': UA, 'Accept': 'text/html', 'Accept-Language': 'en-GB,en;q=0.9'}, signal: AbortSignal.timeout(6000), cache: 'no-store'});
-  if (!res.ok) throw new Error('search ' + res.status);
-  return (await res.text()).slice(0, 600000);
-}
-
-// Free web search (no API key): DuckDuckGo's HTML page, then Bing as a fallback.
+// Web search for the brand's Instagram profile. Uses the Brave Search API when
+// BRAVE_SEARCH_API_KEY is set (free plan); without a key it returns nothing.
+// Scraping search engines' own pages is blocked from our servers, so we don't.
 export function searchInstagram(query: string) {
   const q = query.trim().slice(0, 100);
-  if (q.length < 3) return Promise.resolve([] as string[]);
+  const key = process.env.BRAVE_SEARCH_API_KEY || '';
+  if (q.length < 3 || !key) return Promise.resolve([] as string[]);
   return remember('search:' + q.toLowerCase(), async () => {
-    const terms = q + ' instagram';
-    const sources: [string, string][] = [
-      ['duckduckgo', 'https://html.duckduckgo.com/html/?' + new URLSearchParams({q: terms, kl: 'uk-en'})],
-      ['duckduckgo-lite', 'https://lite.duckduckgo.com/lite/?' + new URLSearchParams({q: terms, kl: 'uk-en'})],
-      ['bing', 'https://www.bing.com/search?' + new URLSearchParams({q: terms, cc: 'GB', setlang: 'en-GB'})],
-      ['mojeek', 'https://www.mojeek.com/search?' + new URLSearchParams({q: terms})],
-      ['brave', 'https://search.brave.com/search?' + new URLSearchParams({q: terms})],
-    ];
-    const notes: string[] = [];
-    for (const [name, url] of sources) {
-      try {
-        const found = instagramHandlesIn(await page(url));
-        if (found.length) return found.slice(0, 6);
-        notes.push(name + ':none');
-      } catch (error) { notes.push(name + ':' + (error instanceof Error ? error.message : 'error')); }
-    }
-    console.warn('[instagram-web] no Instagram results for a search', notes.join(' '));
-    return [];
+    const res = await fetch('https://api.search.brave.com/res/v1/web/search?' + new URLSearchParams({q: q + ' site:instagram.com', country: 'gb', count: '10'}), {
+      headers: {'Accept': 'application/json', 'X-Subscription-Token': key}, signal: AbortSignal.timeout(6000), cache: 'no-store'});
+    if (!res.ok) { console.warn('[instagram-web] Brave search returned', res.status); return []; }
+    const body = await res.json();
+    const urls = (body.web?.results || []).map((result: {url?: string}) => result.url || '').join(' ');
+    return instagramHandlesIn(urls).slice(0, 6);
   });
 }
 
@@ -66,7 +50,8 @@ export function pageInstagram(pageId: string) {
   const token = process.env.META_ORGANIC_ACCESS_TOKEN || '';
   if (!token || !/^\d{1,30}$/.test(pageId)) return Promise.resolve([] as string[]);
   return remember('page:' + pageId, async () => {
-    const body = await graph(pageId, {fields: 'instagram_business_account{username},connected_instagram_account{username}'}, token);
+    const body = await graph(pageId, {fields: 'instagram_business_account{username},connected_instagram_account{username}'}, token)
+      .catch(error => { console.warn('[instagram-web] Page Instagram lookup failed', error?.status, error?.metaCode); throw error; });
     return [body.instagram_business_account?.username, body.connected_instagram_account?.username]
       .filter((value): value is string => typeof value === 'string').map(value => value.toLowerCase()).filter(value => handlePattern.test(value));
   });

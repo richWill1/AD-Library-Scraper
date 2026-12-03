@@ -20,7 +20,7 @@ export async function GET(request: Request) {
   const searched = typed.length >= 3 ? await searchInstagram(raw) : [];
   for (const handle of searched.slice(0, 5)) add(handle);
   for (const handle of candidateHandles(raw)) add(handle);
-  const list = checks.slice(0, 10);
+  const list = checks.slice(0, 6);
   const {base} = splitBrand(brand || raw);
   let connection = '';
   const found = await Promise.all(list.map(async handle => {

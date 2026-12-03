@@ -473,7 +473,7 @@
         } catch (error) {
           if (!controller.signal.aborted && alive()) suggestionsBox.replaceChildren(node('p', 'Couldn’t search Instagram just now. You can still enter the exact @handle.', 'oa-suggest-head'));
         }
-      }, 450);
+      }, 700);
     });
     reset.onclick = () => {
       clearOverride(accountKey); override = null;
