@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#000000">
+<title>Information Security Policy | AdSnoop</title>
+<meta name="description" content="AdSnoop’s information security requirements for access, devices, hosting, data and incident response.">
+<link rel="canonical" href="https://adsnoop.co.uk/information-security">
+<meta property="og:title" content="Information Security Policy | AdSnoop">
+<meta property="og:description" content="How AdSnoop manages information security.">
+<meta property="og:url" content="https://adsnoop.co.uk/information-security">
+<meta property="og:type" content="website">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="/live/header.css"><link rel="stylesheet" href="/live/pages.css">
+</head>
+<body style="--glow:#12306b;--accent:#8fa4ff">
+<header class="topnav as-unified-nav"><div class="nav-in"><div class="as-nav-identity"><a href="/" class="brand as-logo" aria-label="AdSnoop home"><svg class="as-interactive-wordmark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 252 66" width="200" height="52" aria-hidden="true" focusable="false"><g fill="#FFFFFF"><g transform="translate(0 51) scale(.028 -.028)"><path d="M13 0H297L419 356H997L1116 0H1407L877 1490H545ZM493 573 565 783C610 920 655 1063 711 1251C767 1063 811 920 855 783L925 573Z"/></g><g transform="translate(38 51) scale(.028 -.028)"><path d="M520 -21C658 -21 774 39 840 161H842V0H1090V1490H838V906H836C768 1022 655 1077 518 1077C247 1077 63 854 63 529C63 200 244 -21 520 -21ZM579 190C423 190 318 310 318 529C318 747 423 868 579 868C744 868 852 734 852 529C852 323 744 190 579 190Z"/></g><g transform="translate(70 51) scale(.028 -.028)"><path d="M663 -24C1016 -24 1237 152 1237 430C1237 649 1098 778 789 847L638 882C444 927 367 983 367 1083C367 1205 484 1290 649 1290C823 1290 937 1195 948 1038H1199C1190 1334 983 1514 650 1514C321 1514 102 1336 102 1070C102 861 239 730 537 662L697 626C896 580 974 519 974 414C974 283 851 199 665 199C458 199 334 306 332 486H73C73 167 294 -24 663 -24Z"/></g><g transform="translate(105 51) scale(.028 -.028)"><path d="M364 597C364 777 463 856 595 856C730 856 808 775 808 620V0H1061V660C1061 931 905 1077 684 1077C539 1077 432 1013 360 894V1056H112V0H364Z"/></g><g transform="translate(215.5 51) scale(.028 -.028)"><path d="M112 -418H364V159H367C433 39 544 -21 682 -21C958 -21 1139 200 1139 529C1139 854 955 1077 683 1077C546 1077 429 1021 363 909H360V1056H112ZM623 190C458 190 350 323 350 529C350 734 458 868 623 868C779 868 884 747 884 529C884 310 779 190 623 190Z"/></g></g><g fill="none" stroke="#FFFFFF" stroke-width="4.8"><circle cx="163" cy="34" r="13"/><circle cx="195" cy="34" r="13"/></g><g class="as-pupils" fill="#FFFFFF" transform="translate(3.5 0)"><circle cx="163" cy="34" r="5.4"/><circle cx="195" cy="34" r="5.4"/></g></svg></a><span class="as-nav-divider" aria-hidden="true"></span><span class="as-nav-descriptor">Creative intelligence<span class="as-nav-period">.</span></span></div><div class="as-nav-actions"><nav class="toplinks" aria-label="Main navigation"><a class="nav-btn" data-workspace="home" href="/">Home</a><a class="nav-btn" data-workspace="paid-media" href="/paid-media">Paid Media</a><a class="nav-btn" data-workspace="organic-social" href="/organic-social">Organic Social</a><a class="nav-btn" data-workspace="tiktok-shop" href="/tiktok-shop">TikTok Shop</a><a class="nav-btn" data-workspace="my-competitors" href="/my-competitors">My Competitors</a></nav></div></div></header>
+<section class="pg-hero fx-aurora" data-fx="aurora"><canvas class="fx-canvas" aria-hidden="true"></canvas><div class="pg-hero-in"><p class="pg-eyebrow">Legal</p><h1>Information Security Policy</h1><p class="lede">How AdSnoop manages information security.</p><p class="updated">Version 1.0</p></div></section>
+<main class="pg-wrap legal">
+<p>This policy applies to AdSnoop’s website, code, hosting, platform integrations and the devices and accounts used to operate them. It sets the controls the operator and anyone granted access are expected to follow.</p>
+
+<h2>Ownership and review</h2>
+<p>The AdSnoop operator owns this policy, approves access, and coordinates security incidents. Review the policy at least annually and after a significant security incident or change to how AdSnoop handles data.</p>
+
+<h2>Access and everyday security</h2>
+<ul>
+<li>Give people and services only the access they need. Use individual accounts and remove access when it is no longer required.</li>
+<li>Use strong, unique passwords and enable multi-factor authentication wherever supported, especially for email, source control, hosting and platform accounts.</li>
+<li>Use supported devices with automatic screen locking, current security updates and active endpoint protection. Lock devices when unattended.</li>
+</ul>
+
+<h2>Data handling and suppliers</h2>
+<ul>
+<li>Treat application secrets, access tokens and personal information as restricted. Keep credentials in approved server-side secret storage. Keep them out of source control, browser code, support requests and logs.</li>
+<li>Use HTTPS for data in transit and approved encrypted storage for restricted data. Collect only the data required for the service and remove it when it is no longer needed, subject to applicable retention obligations.</li>
+<li>Evaluate suppliers and processing locations before enabling a new integration. Confirm the provider’s data terms, permitted use, access controls, retention and deletion arrangements before processing live platform data.</li>
+</ul>
+
+<h2>Hosting and maintenance</h2>
+<ul>
+<li>Expose only the services required for the website and authorised integrations. Restrict administrative systems and data stores to approved access paths.</li>
+<li>Review relevant service and dependency alerts, prioritise security fixes by risk and check that affected components are updated. Review managed hosting protections when the infrastructure changes.</li>
+<li>Keep a recovery path for critical configuration and stored data, and verify it before relying on it for a live integration.</li>
+</ul>
+
+<h2>Reporting and responding to incidents</h2>
+<p>Report suspected vulnerabilities or incidents to <a href="mailto:hello@adsnoop.co.uk">hello@adsnoop.co.uk</a>. Include what happened, when it happened and which page or service was involved. Keep passwords, access tokens and personal data out of the report.</p>
+<p>The operator assesses reports, contains the issue, preserves relevant evidence, restores affected services and records follow-up actions. The operator assesses whether to notify affected users, platform partners or regulators under the applicable terms and law.</p>
+
+<p>See <a href="/privacy">AdSnoop’s Privacy Policy</a> for information about personal data and <a href="/data-deletion">Data Deletion</a> for how to make a request.</p>
+</main>
+<footer class="pg-foot"><div class="pg-foot-in"><span>AdSnoop · Data from Meta’s public Ad Library. Not affiliated with Meta.</span><nav><a href="/">Research</a><a href="/my-competitors">My competitors</a><a href="/seasonal">Seasonal</a><a href="/meta-updates">Meta updates</a><a href="/angles">Angles</a><a href="/insights">Insights</a><a href="/privacy" aria-current="page">Privacy</a><a href="/terms">Terms</a><a href="/data-deletion">Data deletion</a><button type="button" id="analytics-settings" hidden>Analytics settings</button></nav></div></footer>
+<aside id="analytics-choice" aria-labelledby="analytics-heading" hidden style="position:fixed;bottom:12px;left:12px;z-index:9999;width:min(390px,calc(100% - 24px));background:white;color:#222;border:1px solid #bbb;border-radius:12px;padding:16px;box-shadow:0 4px 20px #0002;font-size:14px">
+<strong id="analytics-heading">Analytics cookies</strong>
+<p>With your permission, AdSnoop uses Google Analytics cookies to measure page visits and interactions. You can change your choice in the footer. <a style="text-decoration:underline" href="https://policies.google.com/technologies/partner-sites">How Google uses this data</a></p>
+<button class="ghost" type="button" id="analytics-decline">Decline</button> <button class="ghost" type="button" id="analytics-allow">Allow analytics</button>
+</aside>
+<script src="/brand/eyes-interaction.js" defer></script><script src="/live/site.js" defer></script><script src="/live/hero-fx.js" defer></script><script src="/live/analytics-choice.js"></script>
+</body>
+</html>
