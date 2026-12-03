@@ -5,11 +5,6 @@
   const types = {shop:'Shop', product:'Product', creator:'Creator', video:'Video'};
   const sections = {products:'product', creators:'creator', videos:'video'};
   const briefFields = {audience:'Target audience', concept:'Concept', opening:'Opening line', demo:'Product demonstration', offer:'Offer', cta:'Call to action', metric:'Success metric'};
-  const products = [
-    {id:'lip-kit', title:'Tinted lip kit', category:'Beauty', rank:4, previous:12, video:'Split-screen shade demo', creator:'Example creator A'},
-    {id:'travel-case', title:'Stackable travel case', category:'Home', rank:9, previous:null, video:'Pack-with-me demo', creator:'Example creator B'},
-    {id:'weekend-bag', title:'Foldaway weekend bag', category:'Fashion', rank:16, previous:18, video:'What fits inside', creator:'Example creator C'}
-  ];
   let state = {evidence:[], briefs:[]};
   let storageAvailable = true;
   try {
@@ -23,6 +18,8 @@
   let content;
   let status;
   const date = new Intl.DateTimeFormat('en-GB', {dateStyle:'medium', timeZone:'UTC'});
+
+  const currency = new Intl.NumberFormat('en-GB', {style:'currency', currency:'GBP'});
 
   function node(tag, text, className) {
     const element = document.createElement(tag);
@@ -255,25 +252,51 @@
     show();
   }
 
-  function discovery(changesOnly) {
-    const area = block(changesOnly ? 'What changed this week' : 'Explore UK rankings',
-      'Example data showing how discovery and rank changes will work when TikTok Shop access is enabled.');
-    const grid = node('div', '', 'tt-grid');
-    for (const example of products) {
-      const card = node('article', '', 'tt-card');
-      const change = example.previous === null ? 'New to rankings' : 'Up ' + (example.previous - example.rank) + ' places';
-      card.append(node('p', example.category + ' · Example rank ' + example.rank, 'tt-meta'),
-        node('h3', example.title), node('p', change + ' in the example 7-day comparison.'));
-      const toggle = node('details');
-      toggle.append(node('summary', 'View example creative'),
-        node('p', example.video + ' · ' + example.creator));
-      card.append(toggle);
-      grid.append(card);
-    }
+  function discovery() {
+    const area = block('Start your UK research',
+      'Find examples on TikTok, save the source links and note what you observe. Build a creative brief from the examples worth testing.');
     const tools = node('div', '', 'tt-tools');
     tools.append(link('Open watchlist', '/tiktok-shop/shops', 'tt-button tt-primary'),
-      external('TikTok Creative Centre ↗', 'https://ads.tiktok.com/business/creativecenter/'));
-    area.append(grid, tools);
+      external('Explore TikTok Top Ads ↗', 'https://ads.tiktok.com/business/creativecenter/inspiration/topads/pc/en'),
+      link('Compare observed prices', '/tiktok-shop/trends', 'tt-button'));
+    const saved = state.evidence.length;
+    area.append(tools, node('p', saved === 1 ? '1 saved example' : saved + ' saved examples'));
+  }
+
+  function priceTrends() {
+    const area = block('Observed product prices',
+      'Save a separate observation for the same product link on two or more dates to compare prices. Prices come from your watchlist.');
+    const products = new Map();
+    for (const item of state.evidence) {
+      const url = item.kind === 'product' && item.price && tiktokUrl(item.url);
+      if (!url) continue;
+      if (!products.has(url)) products.set(url, new Map());
+      const observations = products.get(url);
+      if (!observations.has(item.observedAt)) observations.set(item.observedAt, item);
+    }
+
+    const grid = node('div', '', 'tt-grid');
+    for (const [url, observations] of products) {
+      if (observations.size < 2) continue;
+      const ordered = [...observations.values()].sort((a, b) => b.observedAt.localeCompare(a.observedAt));
+      const [latest, previous] = ordered;
+      const change = Math.round((Number(latest.price) - Number(previous.price)) * 100) / 100;
+      const card = node('article', '', 'tt-card');
+      const movement = change === 0 ? 'Price held' : (change > 0 ? 'Up ' : 'Down ') + currency.format(Math.abs(change));
+      const history = node('details');
+      history.append(node('summary', 'View price history'));
+      for (const item of ordered) {
+        history.append(node('p', date.format(new Date(item.observedAt)) + ' · ' + currency.format(item.price)));
+      }
+      card.append(node('h3', latest.title),
+        node('p', currency.format(latest.price) + ' · ' + movement + ' since ' + date.format(new Date(previous.observedAt))),
+        history, external('Open product ↗', url));
+      grid.append(card);
+    }
+    if (!grid.childElementCount) grid.append(node('p', 'No products have prices recorded on different dates yet.', 'tt-empty'));
+    const tools = node('div', '', 'tt-tools');
+    tools.append(button('Add product observation', () => evidenceEditor(null, 'product'), true));
+    area.append(tools, grid);
   }
 
   function briefList() {
@@ -314,7 +337,8 @@
     status = document.getElementById('tt-status');
     status.textContent = message || (storageAvailable ? '' : 'Browser storage is unavailable. Changes may fail to save.');
     content.replaceChildren();
-    if (section === 'overview' || section === 'trends') discovery(section === 'trends');
+    if (section === 'overview') discovery();
+    else if (section === 'trends') priceTrends();
     else if (section === 'briefs') briefList();
     else evidenceList(sections[section]);
   }

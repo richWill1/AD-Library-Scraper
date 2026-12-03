@@ -341,7 +341,7 @@ function showHeader(){
  $("compareCount").textContent=state.compare.size+" of 3 selected";
 }
 function skelCard(i){return '<div class="tile-skel ad-skel" aria-hidden="true" style="animation-delay:'+(i%3)*.15+'s"><div class="ask-img"><span class="ls-spin"></span>Loading ad…</div><div class="ask-body"><i style="width:45%"></i><i style="width:92%"></i><i style="width:78%"></i><i style="width:58%"></i></div></div>'}
-function loadingCards(){return Array.from({length:6},(_,i)=>skelCard(i)).join("")}
+function loadingCards(){return Array.from({length:8},(_,i)=>skelCard(i)).join("")}
 // Numbers count up the first time a brand loads, then update quietly.
 function countTo(el,to){
  if(!el)return;const key=state.page+"|"+state.view,prev=Number(el.dataset.v||0);
@@ -507,13 +507,28 @@ function startHTML(){
  else html+=POPULAR_FALLBACK.map((n,i)=>'<div class="bcard skel" style="--i:'+i+'"><span class="brandlogo lg" aria-hidden="true"><b>'+esc(n.split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase())+'</b></span><span><strong>'+esc(n)+'</strong><br><small></small></span></div>').join("");
  return html+'</div></div>';
 }
+// Paid Ads and Organic Instagram: the two views of one brand, directly under
+// the brand header. They are links to each view's own URL, so they work with
+// the address bar, back and forward, new tabs and the shared routing below.
+function renderBrandTabs(){
+ const el=$("brandtabs");if(!el)return;
+ const brand=selectedBrand(),current=area();
+ const show=!TRACKER&&!!brand&&["paid-media","organic-social"].includes(current)&&state.view!=="saved";
+ el.hidden=!show;document.body.classList.toggle("has-brandtabs",show);
+ if(!show)return;
+ const tab=(target,label,detail)=>{return '<a class="brandtab" data-workspace="'+target+'" href="'+esc(workspaces.brandPath(target,brand,target==="paid-media"?paidViews.get(brand.id)||"discover":"organic"))+'"><span>'+label+'</span><small>'+detail+'</small></a>'};
+ const html=tab("paid-media","Paid Ads","Meta ads")+tab("organic-social","Organic Instagram","Posts");
+ if(el.dataset.markup!==html){const focused=el.contains(document.activeElement)?document.activeElement.dataset.workspace:"";el.innerHTML=html;el.dataset.markup=html;if(focused)el.querySelector('[data-workspace="'+focused+'"]')?.focus()}
+ for(const link of el.querySelectorAll("a")){if(link.dataset.workspace===current)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current")}
+}
 function renderViewTabs(){
+ renderBrandTabs();
  const el=$("viewtabs"),panel=$("research-panel");
  const has=!!state.brand&&(state.rows.length>0||/^\d{1,30}$/.test(state.page));
  if(has&&state.view==="organic"){
   const current=workspaces.read().subsection;
   const base=workspaces.brandPath("organic-social",selectedBrand(),"organic");
-  const sections=[["overview","Instagram"],["posts","Posts"],["engagement","Engagement"]];
+  const sections=[["overview","Overview"],["posts","Posts"],["engagement","Engagement"]];
   const links=sections.map(([key,label])=>'<a class="viewtab" data-organic-section href="'+esc(base+(key==="overview"?"":"/"+key))+'"'+(current===key?' aria-current="page"':'')+'>'+label+'</a>').join("");
   if(el.dataset.markup!==links){el.innerHTML=links;el.dataset.markup=links}
   el.hidden=false;el.removeAttribute("role");el.setAttribute("aria-label","Instagram research");document.body.classList.add("has-tabs");
@@ -536,15 +551,29 @@ function renderViewTabs(){
  if(el.dataset.markup!==html){el.innerHTML=html;el.dataset.markup=html}
 }
 function empty(title,detail,html){return '<div class="empty"><h3>'+esc(title)+'</h3><p>'+esc(detail)+'</p>'+(html||"")+'</div>'}
+// Small platform marks for the ad tiles, with the platform name as text for screen readers.
+const PLATFORM_ICONS={
+ facebook:{name:"Facebook",svg:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#0866FF"/><path fill="#fff" d="M13.4 24v-8.6h2.9l.45-3.4H13.4V9.9c0-.97.28-1.63 1.67-1.63h1.77V5.24a24 24 0 0 0-2.6-.13c-2.57 0-4.33 1.57-4.33 4.45V12H7v3.4h2.91V24z"/></svg>'},
+ instagram:{name:"Instagram",svg:'<svg viewBox="0 0 24 24" aria-hidden="true"><defs><radialGradient id="pig" cx="30%" cy="107%" r="150%"><stop offset="0" stop-color="#fdf497"/><stop offset=".1" stop-color="#fdf497"/><stop offset=".5" stop-color="#fd5949"/><stop offset=".68" stop-color="#d6249f"/><stop offset="1" stop-color="#285AEB"/></radialGradient></defs><rect width="24" height="24" rx="6.5" fill="url(#pig)"/><rect x="5.2" y="5.2" width="13.6" height="13.6" rx="4" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="12" r="3.3" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="16.3" cy="7.7" r="1.05" fill="#fff"/></svg>'},
+ messenger:{name:"Messenger",svg:'<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="pmg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0099FF"/><stop offset=".6" stop-color="#A033FF"/><stop offset="1" stop-color="#FF5280"/></linearGradient></defs><path fill="url(#pmg)" d="M12 1C5.8 1 1 5.53 1 11.65c0 3.2 1.31 5.97 3.45 7.88.18.16.29.38.3.62l.06 1.95a.88.88 0 0 0 1.24.78l2.18-.96c.18-.08.39-.1.59-.04 1 .27 2.06.42 3.18.42 6.2 0 11-4.53 11-10.65S18.2 1 12 1z"/><path fill="#fff" d="m5.4 14.79 3.23-5.13a1.65 1.65 0 0 1 2.39-.44l2.57 1.93c.24.18.56.18.8 0l3.47-2.64c.46-.35 1.07.2.76.69l-3.23 5.13a1.65 1.65 0 0 1-2.39.44l-2.57-1.93a.66.66 0 0 0-.8 0l-3.47 2.64c-.46.35-1.07-.2-.76-.69z"/></svg>'},
+ threads:{name:"Threads",svg:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#000"/><path fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" d="M15.6 11.2c-.3-2.1-1.7-3.2-3.6-3.2-1.6 0-2.8.8-3.4 1.9M15.6 11.2c-1.9-.7-5.3-.6-5.3 1.6 0 1.6 2.6 2.1 3.9.8.8-.8 1.2-2 1.4-3.6m0 1.2c2 .8 2.6 2.7 1.7 4.2-1 1.7-3 2.6-5.3 2.6-3.6 0-5.7-2.5-5.7-6.2S8.4 5.8 12 5.8c2.6 0 4.5 1.2 5.3 3.4"/></svg>'},
+ audience_network:{name:"Audience Network",svg:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#1D1D1F"/><g fill="none" stroke="#fff" stroke-width="1.6"><circle cx="12" cy="6.8" r="2.1"/><circle cx="6.6" cy="16.4" r="2.1"/><circle cx="17.4" cy="16.4" r="2.1"/><path d="M10.9 8.6 7.7 14.5M13.1 8.6l3.2 5.9M8.7 16.4h6.6"/></g></svg>'},
+ whatsapp:{name:"WhatsApp",svg:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#25D366"/><path fill="#fff" d="M12 5.2a6.8 6.8 0 0 0-5.85 10.27L5.2 18.8l3.42-.9A6.8 6.8 0 1 0 12 5.2zm3.98 9.6c-.17.47-.98.9-1.36.93-.35.03-.68.16-2.3-.48-1.94-.77-3.16-2.75-3.26-2.88-.1-.13-.78-1.04-.78-1.98s.5-1.41.67-1.6c.17-.19.38-.24.5-.24h.37c.12 0 .28-.04.44.34.17.4.56 1.36.6 1.46.05.1.08.21.02.34-.07.13-.1.21-.2.33-.1.11-.21.25-.3.34-.1.1-.2.2-.09.4.12.2.52.86 1.12 1.39.77.68 1.42.9 1.62 1 .2.1.32.08.44-.05.12-.14.5-.59.64-.79.13-.2.27-.17.45-.1.19.07 1.17.55 1.37.65.2.1.33.15.38.23.05.08.05.47-.12.94z"/></svg>'}
+};
+function platformIconsHTML(list){
+ const keys=(list||[]).map(p=>String(p).toLowerCase().replace(/[\s-]+/g,"_")).filter((p,i,a)=>p&&a.indexOf(p)===i);
+ if(!keys.length)return '<span>Platform not reported</span>';
+ const names=keys.map(k=>PLATFORM_ICONS[k]?.name||k.replace(/_/g," ").replace(/^./,c=>c.toUpperCase()));
+ return '<span class="plats" role="img" aria-label="Runs on '+esc(names.join(", "))+'" title="'+esc(names.join(", "))+'">'+keys.map((k,i)=>PLATFORM_ICONS[k]?'<i class="plat" title="'+esc(names[i])+'">'+PLATFORM_ICONS[k].svg+'</i>':'<i class="plat plat-txt" title="'+esc(names[i])+'">'+esc(names[i].slice(0,1))+'</i>').join("")+'</span>';
+}
 function card(a){
  const d=daysRunning(a),stage=lifeStage(d),gm=state.groupMeta?.get(a.id);
  const grp=gm&&gm.n>1?(gm.head?'<button class="groupbadge'+(gm.open?' on':'')+'" data-action="group" data-id="'+esc(a.id)+'" title="The brand is running this same copy and headline as '+gm.n+' separate ads, usually for different audiences or budgets">'+(gm.open?'Hide '+(gm.n-1)+' similar':'Running as '+gm.n+' ads')+'</button>':'<span class="groupbadge sub">'+gm.pos+' of '+gm.n+' · same copy</span>'):'';
  const badges='<div class="tilebadges">'+(stage?'<span class="lifebadge st-'+stage.key+'" title="'+esc(stage.hint)+'">'+esc(stage.label)+' · '+d+'d</span>':'')+grp+'</div>';
  const reachText=gm&&gm.n>1&&gm.head&&!gm.open?'UK reach: '+reach(gm.total)+' across '+gm.n+' ads':'UK reach: '+reach(a.reach);
- const platforms=(a.platforms||[]).join(", ")||"Platform not reported";
  const format=a.format&&a.format!=="Unknown"?a.format:"Format to be verified";
  const isSaved=state.saved.has(a.id),isCompared=state.compare.has(a.id);
- return '<article class="adcard tile-hidden"><div class="live-visual" data-media="'+esc(a.id)+'" data-loaded="false">'+badges+'<span class="fmtbadge" data-fmt="'+esc(a.id)+'"></span><div class="creative-recovery"><span class="loadingring" aria-hidden="true"></span><strong>Preparing creative preview</strong><small>Loading only when this card is in view.</small></div></div><div class="adbody"><div class="admeta"><span class="adbrand">'+logoHTML(a.pageId,a.pageName||state.brand,"sm")+esc(a.pageName||state.brand||"Advertiser")+'</span>'+(a.format&&a.format!=="Unknown"?'<span class="tag">'+esc(a.format)+'</span>':'')+'</div><h3 class="adtitle">'+esc(a.title||"Ad creative")+'</h3><p class="adcopy adtext">'+esc(a.copy||"No copy provided by Meta.")+'</p><div class="metadata"><span>'+esc(formatDate(a.start))+'</span><span>'+esc(platforms)+'</span><span'+(gm&&gm.n>1&&gm.head&&!gm.open?' title="Sum of each ad\'s reach. People who saw more than one are counted more than once."':'')+'>'+esc(reachText)+'</span></div>'+ctaLineHTML(a.id)+'<div class="adbottom"><button class="linkbutton" data-action="detail" data-id="'+esc(a.id)+'">View ad details ↗</button><div class="smallactions"><button class="remixbtn" data-action="remix" data-id="'+esc(a.id)+'" data-rpage="'+esc(a.pageId||state.page||"")+'" data-name="'+esc(a.pageName||state.brand||"")+'" title="AI: a prompt to recreate this ad’s style, plus copy for your brand">✦ Remix</button><button class="square '+(isSaved?"on":"")+'" data-action="save" data-id="'+esc(a.id)+'" aria-label="'+(isSaved?"Remove saved ad":"Save ad")+'">'+(isSaved?"♥":"♡")+'</button><button class="square '+(isCompared?"on":"")+'" data-action="compare" data-id="'+esc(a.id)+'" aria-label="Compare ad">'+(isCompared?"✓":"⊕")+'</button></div></div></div></article>';
+ return '<article class="adcard tile-hidden"><div class="live-visual" data-media="'+esc(a.id)+'" data-loaded="false">'+badges+'<span class="fmtbadge" data-fmt="'+esc(a.id)+'"></span><div class="creative-recovery"><span class="loadingring" aria-hidden="true"></span><strong>Preparing creative preview</strong><small>Loading only when this card is in view.</small></div></div><div class="adbody"><div class="admeta"><span class="adbrand">'+logoHTML(a.pageId,a.pageName||state.brand,"sm")+esc(a.pageName||state.brand||"Advertiser")+'</span>'+(a.format&&a.format!=="Unknown"?'<span class="tag">'+esc(a.format)+'</span>':'')+'</div><h3 class="adtitle">'+esc(a.title||"Ad creative")+'</h3><p class="adcopy adtext">'+esc(a.copy||"No copy provided by Meta.")+'</p><div class="metadata"><span>'+esc(formatDate(a.start))+'</span>'+platformIconsHTML(a.platforms)+'<span'+(gm&&gm.n>1&&gm.head&&!gm.open?' title="Sum of each ad\'s reach. People who saw more than one are counted more than once."':'')+'>'+esc(reachText)+'</span></div>'+ctaLineHTML(a.id)+'<div class="adbottom"><button class="linkbutton" data-action="detail" data-id="'+esc(a.id)+'" title="View ad details">Ad details ↗</button><div class="smallactions"><button class="remixbtn" data-action="remix" data-id="'+esc(a.id)+'" data-rpage="'+esc(a.pageId||state.page||"")+'" data-name="'+esc(a.pageName||state.brand||"")+'" title="AI: a prompt to recreate this ad’s style, plus copy for your brand">✦ Remix</button><button class="square '+(isSaved?"on":"")+'" data-action="save" data-id="'+esc(a.id)+'" aria-label="'+(isSaved?"Remove saved ad":"Save ad")+'">'+(isSaved?"♥":"♡")+'</button><button class="square '+(isCompared?"on":"")+'" data-action="compare" data-id="'+esc(a.id)+'" aria-label="Compare ad">'+(isCompared?"✓":"⊕")+'</button></div></div></div></article>';
 }
 function renderCards(){
  updateWorkspaceLinks();
@@ -574,7 +603,7 @@ function renderCards(){
   if(brandLookups.get(state.page)==="loading"){
    organicPanel.dataset.brand="";organicPanel.innerHTML='<p role="status">Checking for a linked Instagram account…</p>';return;
   }
-  window.renderOrganicActivity(organicPanel,state.brand,state.page,state.identity?.website,state.identity?.instagramHandle,workspaces.read().subsection,auth.userId);return}
+  window.renderOrganicActivity(organicPanel,state.brand,state.page,state.identity?.website,state.identity?.instagramHandle,workspaces.read().subsection,auth.userId,state.identity?.category||"");return}
  if(intel&&state.rows.length){setBar("hide");renderPinbar();return}
  const all=state.view==="discover"||state.view==="saved"?shownRows():[],rows=all.slice(0,state.limit),hidden=all.length-rows.length;
  if(state.view==="insights"&&state.rows.length){setBar("hide");$("cards").innerHTML='<div style="grid-column:1/-1">'+messagingView()+'</div>';hydrateThumbs();$("pager").innerHTML="";$("toolbar").style.display="none";renderPinbar();return}
@@ -856,18 +885,20 @@ function updateReveal(instant=false){
  if(!tiles.length){$("pager").style.display="";if(!state.loading)setBar("hide");return}
  const ids=tiles.map(t=>t.querySelector("[data-media]").dataset.media);
  let k=0;while(k<ids.length&&tileResolved(ids[k]))k++;
- const upTo=k===ids.length?k:Math.floor(k/3)*3;
+ // Reveal whole rows, however many columns the grid has at this width.
+ const per=Math.max(1,getComputedStyle($("cards")).gridTemplateColumns.split(" ").filter(Boolean).length||3);
+ const upTo=k===ids.length?k:Math.floor(k/per)*per;
  let fresh=0;
  tiles.forEach((t,i)=>{
   if(i<upTo&&t.classList.contains("tile-hidden")){
    t.classList.remove("tile-hidden");
-   if(!instant){t.classList.add("tile-in");t.style.animationDelay=(fresh++%3)*90+"ms"}
+   if(!instant){t.classList.add("tile-in");t.style.animationDelay=(fresh++%per)*90+"ms"}
   }
  });
  const ready=ids.filter(id=>mediaCache.has(id)||mediaState.get(id)?.status==="failed").length;
  const complete=upTo===ids.length;
  // Placeholder row where the next three tiles will appear.
- if(!complete){const grid=$("cards");for(let i=0;i<Math.min(3,ids.length-upTo);i++)grid.insertAdjacentHTML("beforeend",skelCard(i))}
+ if(!complete){const grid=$("cards");for(let i=0;i<Math.min(per,ids.length-upTo);i++)grid.insertAdjacentHTML("beforeend",skelCard(i))}
  $("pager").style.display=complete?"":"none";
  if(complete&&ready===ids.length)setBar("done",ids.length,ids.length,ids);
  else if(complete)setBar("hide");
@@ -878,9 +909,7 @@ function updateReveal(instant=false){
  if(!complete)revealTimer=setTimeout(()=>updateReveal(),5000);
 }
 let barTimer=null;
-let barRun={key:"",start:0,r0:0},gameTimer=0,gameMounted=false;
-function stopGame(){clearTimeout(gameTimer);gameTimer=0;const g=window.AdSnoopDash;if(g)g.stop();$("loadbar")?.classList.remove("game")}
-function mountGame(){if(gameMounted||!window.AdSnoopDash)return;gameMounted=true;window.AdSnoopDash.mount($("loadbarGame"))}
+let barRun={key:"",start:0,r0:0};
 function barEta(ready,total){
  const now=Date.now(),elapsed=(now-barRun.start)/1000,done=ready-barRun.r0,left=total-ready;
  if(left<=0)return "";
@@ -889,43 +918,89 @@ function barEta(ready,total){
  const secs=Math.round(left*per);
  return secs<8?"almost there":secs<60?"about "+Math.max(10,Math.round(secs/5)*5)+"s left":"about "+Math.round(secs/60)+" min left";
 }
+// Facts about the advertiser's ads, filled in as the list and each preview arrive.
+const monthYear=s=>{const d=new Date(s+"T12:00:00Z");return Number.isFinite(d.getTime())?d.toLocaleDateString("en-GB",{month:"short",year:"numeric"}):""};
+// Formats seen during this load, kept even if a creative later fails to display.
+const seenFormat=new Map();
+const knownFormat=id=>{const f=formatOf(id);if(f)seenFormat.set(id,f);return f||seenFormat.get(id)||null};
+const compact=n=>n>=1e6?(n/1e6).toFixed(n>=1e7?0:1).replace(/\.0$/,"")+"M":n>=1e3?Math.round(n/1e3)+"K":String(n);
+function loadFacts(){
+ const rows=state.rows||[];if(!rows.length)return [];
+ const today=new Date().toISOString().slice(0,10);
+ const ended=rows.filter(a=>a.stop&&a.stop<today).length,live=rows.length-ended;
+ const starts=rows.map(a=>a.start).filter(Boolean).sort();
+ const days=rows.map(daysRunning).filter(d=>d!=null);
+ const week=days.filter(d=>d<=7).length,longest=days.length?Math.max(...days):null;
+ const reaches=rows.map(a=>a.reach).filter(n=>typeof n==="number"&&Number.isFinite(n));
+ const counts={static:0,video:0,carousel:0,catalogue:0};let checked=0;
+ for(const a of rows){const f=knownFormat(a.id);if(f&&f!=="catalogue"){counts[f]++;checked++}}
+ const order=["static","video","carousel","catalogue"].filter(k=>counts[k]);
+ const mix=checked?order.map(k=>counts[k]+" "+formatLabel[k].toLowerCase()).join(" · "):"";
+ return [
+  {k:"ads",label:"Ads found",value:rows.length+(state.cursor?"+":""),sub:state.coverage&&state.coverage!=="GB"?"UK and EU":"Running in the UK"},
+  {k:"fmt",label:"Formats so far",value:mix||"Checking…",wait:!mix,sub:checked?"from "+checked+" preview"+(checked===1?"":"s"):"as previews arrive",bar:checked?order.map(k=>'<i class="f-'+k+'" style="flex-grow:'+counts[k]+'" title="'+esc(formatLabel[k]+": "+counts[k])+'"></i>').join(""):""},
+  {k:"status",label:"Status",value:ended?live+" active":"All active",sub:ended?ended+" ended":live+" running now"},
+  {k:"dates",label:"Launched",value:starts.length?(monthYear(starts[0])===monthYear(starts[starts.length-1])?monthYear(starts[0]):monthYear(starts[0])+" – "+monthYear(starts[starts.length-1])):"Not reported",sub:week?week+" new this week":"none new this week"},
+  {k:"long",label:"Longest running",value:longest!=null?longest+" day"+(longest===1?"":"s"):"Not reported",sub:reaches.length?"top UK reach "+compact(Math.max(...reaches)):"UK reach not reported"}
+ ];
+}
+function paintFacts(show){
+ const el=$("loadbarFacts");if(!el)return;
+ if(!show){el.innerHTML="";el.dataset.sig="";return}
+ const facts=loadFacts();
+ const sig=JSON.stringify(facts);if(el.dataset.sig===sig)return;
+ const prev=el.dataset.sig?Object.fromEntries(JSON.parse(el.dataset.sig).map(f=>[f.k,f.value])):{};
+ el.dataset.sig=sig;
+ el.innerHTML=facts.map(f=>'<div class="lp-fact'+(prev[f.k]!=null&&prev[f.k]!==f.value?' fresh':'')+'"><dt>'+esc(f.label)+'</dt><dd'+(f.wait?' class="wait"':'')+' title="'+esc(f.value)+'">'+esc(f.value)+'</dd>'+(f.bar?'<span class="lp-mix" aria-hidden="true">'+f.bar+'</span>':'')+(f.sub?'<small>'+esc(f.sub)+'</small>':'')+'</div>').join("");
+}
 function paintStrip(ids){
- const strip=$("loadbarStrip");if(!strip)return;
- if(!ids){strip.innerHTML="";return}
- const want=ids.slice(0,25);
- if(strip.dataset.ids!==want.join(",")){strip.dataset.ids=want.join(",");strip.innerHTML=want.map(id=>'<span class="lb-slot" data-slot="'+esc(id)+'"></span>').join("")}
- for(const id of want){
-  const slot=strip.querySelector('[data-slot="'+id+'"]');if(!slot||slot.classList.contains("in"))continue;
+ const strip=$("loadbarStrip"),head=$("loadbarShead");if(!strip)return;
+ if(!ids){strip.innerHTML="";strip.dataset.ids="";if(head)head.hidden=true;return}
+ const want=ids.slice(0,25);if(head)head.hidden=!want.length;
+ if(strip.dataset.ids!==want.join(",")){strip.dataset.ids=want.join(",");strip.innerHTML=want.map((id,i)=>'<button type="button" class="lp-thumb" data-action="lpopen" data-id="'+esc(id)+'" data-slot="'+esc(id)+'" aria-label="Ad '+(i+1)+', preview loading"></button>').join("")}
+ want.forEach((id,i)=>{
+  const slot=strip.querySelector('[data-slot="'+id+'"]');if(!slot||slot.classList.contains("in")||slot.classList.contains("fail"))return;
   const m=mediaCache.get(id);
-  if(m&&m.items&&m.items.length){const first=m.items[0],src=safeMedia(first.kind==="video"?(first.poster||""):first.url);slot.classList.add("in");if(first.kind==="video")slot.classList.add("vid");if(src){const im=new Image();im.alt="";im.decoding="async";im.src=src;slot.appendChild(im)}}
-  else if(mediaState.get(id)?.status==="failed")slot.classList.add("fail");
- }
+  if(m&&m.items&&m.items.length){
+   const first=m.items[0],src=safeMedia(first.kind==="video"?(first.poster||""):first.url),f=knownFormat(id);
+   slot.classList.add("in");slot.setAttribute("aria-label","Open ad "+(i+1)+(f?", "+formatLabel[f].toLowerCase():""));
+   if(src){const im=new Image();im.alt="";im.decoding="async";im.src=src;slot.appendChild(im)}
+   if(f==="video"||f==="carousel")slot.insertAdjacentHTML("beforeend",'<span class="lp-badge" aria-hidden="true">'+(f==="video"?"▶":"❐")+'</span>');
+  }else if(mediaState.get(id)?.status==="failed"){slot.classList.add("fail");slot.setAttribute("aria-label","Open ad "+(i+1)+", no preview available")}
+ });
+}
+// A quick look at one ad from the loading panel, without waiting for the grid.
+function previewAd(id){
+ const a=findAd(id);if(!a)return;
+ const m=mediaCache.get(id),first=m?.items?.[0],f=knownFormat(id),d=daysRunning(a);
+ let media='<div class="lp-pmedia wait">Preview still loading…</div>';
+ if(first){const url=safeMedia(first.url),poster=safeMedia(first.poster||"");media='<div class="lp-pmedia">'+(first.kind==="video"&&url?'<video src="'+esc(url)+'"'+(poster?' poster="'+esc(poster)+'"':'')+' controls muted playsinline preload="metadata"></video>':url?'<img src="'+esc(url)+'" alt="">':'')+'</div>'}
+ else{const im=document.querySelector('#loadbarStrip [data-slot="'+(window.CSS&&CSS.escape?CSS.escape(id):id)+'"] img');if(im&&safeMedia(im.src))media='<div class="lp-pmedia"><img src="'+esc(im.src)+'" alt=""></div>';else if(mediaState.get(id)?.status==="failed")media='<div class="lp-pmedia wait">No preview available</div>'}
+ modal(a.pageName||state.brand||"Ad preview",'<div class="lp-preview">'+media+'<div><h3>'+esc(a.title||"Ad creative")+'</h3><p class="adtext">'+esc(a.copy||"No copy provided by Meta.")+'</p><div class="modal-row"><span>Format</span><strong>'+esc(f?formatLabel[f]:mediaState.get(id)?.status==="failed"?"Not reported":"Checking…")+'</strong></div><div class="modal-row"><span>Running since</span><strong>'+esc(formatDate(a.start))+(d!=null?' ('+d+' day'+(d===1?'':'s')+')':'')+'</strong></div><div class="modal-row"><span>UK reach</span><strong>'+esc(reach(a.reach))+'</strong></div><div class="lp-pacts"><button class="pill sm" data-action="detail" data-id="'+esc(a.id)+'">Full ad details</button><a class="linkbutton" href="'+esc(metaUrl(a.id))+'" target="_blank" rel="noopener noreferrer">View on Meta ↗</a></div></div></div>');
 }
 function setBar(mode,ready=0,total=0,ids=null){
- const bar=$("loadbar");if(!bar)return;mountGame();
+ const bar=$("loadbar");if(!bar)return;
  clearTimeout(barTimer);
- const game=window.AdSnoopDash;
- if(mode==="hide"){bar.hidden=true;paintStrip(null);stopGame();return}
+ if(mode==="hide"){bar.hidden=true;paintStrip(null);paintFacts(false);return}
  bar.hidden=false;bar.classList.toggle("indeterminate",mode==="search");bar.classList.toggle("complete",mode==="done");
  const who=state.brand||state.query||"this advertiser";
- const fill=bar.querySelector(".loadbar-fill"),rider=$("loadbarRider"),hint=$("loadbarHint");
- if(mode==="search"){stopGame();fill.style.width="";rider.style.left="";$("loadbarText").textContent="Loading "+who+"’s ads…";hint.textContent="";$("loadbarAll").hidden=true;paintStrip(null);barRun={key:"",start:0,r0:0};bar.hidden=!!($("as-search-stage")&&!$("as-search-stage").hidden);return}
+ const fill=$("loadbarFill"),hint=$("loadbarHint"),pctEl=$("loadbarPct"),note=$("loadbarNote");
+ if(mode==="search"){fill.style.width="";pctEl.textContent="";$("loadbarText").textContent="Loading "+who+"’s ads…";hint.textContent="";note.textContent="";$("loadbarAll").hidden=true;paintStrip(null);paintFacts(false);barRun={key:"",start:0,r0:0};bar.hidden=!!($("as-search-stage")&&!$("as-search-stage").hidden);return}
  const key=state.page+"|"+total;if(barRun.key!==key)barRun={key,start:Date.now(),r0:ready};
- const pct=total?Math.max(6,Math.round(ready/total*100)):0;
- fill.style.width=pct+"%";rider.style.left="calc("+pct+"% - "+(pct>=100?19:0)+"px)";
- // The story animation only appears when there is a real wait (not for instant loads).
- if(game&&game.supported){game.progress(total?ready/total:0);if(mode==="progress"&&!game.running&&!gameTimer)gameTimer=setTimeout(()=>{gameTimer=0;if(!$("loadbar").hidden&&!$("loadbar").classList.contains("complete")){bar.classList.add("game");game.start()}},900)}
+ const pct=total?Math.round(ready/total*100):0;
+ fill.style.width=Math.max(3,pct)+"%";pctEl.textContent=pct+"%";
  $("loadbarAll").hidden=mode==="done";
- paintStrip(ids);
+ paintFacts(true);paintStrip(ids);
  if(mode==="done"){
   const quick=Date.now()-barRun.start<2500;
-  $("loadbarText").textContent="All "+total+" ads loaded";
-  const gameLine=game&&game.running?game.finish():"";clearTimeout(gameTimer);gameTimer=0;
-  hint.textContent=(gameLine?gameLine+" · ":"")+(quick?"Loaded instantly from the AdSnoop library.":"Saved to the AdSnoop library, so next time they’re instant.");
-  barTimer=setTimeout(()=>{bar.hidden=true;paintStrip(null);stopGame()},game&&game.running?3200:2200);return}
+  $("loadbarText").textContent="All "+total+" of "+who+"’s ads loaded";
+  hint.textContent=quick?"Loaded instantly from the AdSnoop library.":"Saved to the AdSnoop library, so next time they’re instant.";
+  note.textContent="";
+  barTimer=setTimeout(()=>{bar.hidden=true;paintStrip(null);paintFacts(false)},quick?1800:3200);return}
  const eta=barEta(ready,total);
- $("loadbarText").textContent="Loading "+who+"’s ads · "+ready+" of "+total+" ready"+(eta?" · "+eta:"");
- hint.textContent=ready<total&&(Date.now()-barRun.start>2500)?"Ads appear below as their previews arrive. Each one is fetched from Meta once, then saved so it’s instant next time.":"Ads appear below as their previews arrive.";
+ $("loadbarText").textContent="Loading "+who+"’s ads";
+ hint.textContent=ready+" of "+total+" previews ready"+(eta?" · "+eta:"");
+ note.textContent=Date.now()-barRun.start>2500?"Ads appear below as their previews arrive. Each one is fetched from Meta once, then saved so it’s instant next time.":"Ads appear below as their previews arrive.";
 }
 // ---- Pinned competitors, your brand and the comparison view ----
 const PIN_MAX=COMP_MAX;
@@ -2363,6 +2438,7 @@ document.addEventListener("click",e=>{
  b=e.target.closest("[data-action]");if(!b)return;
  const {action,id}=b.dataset;
  if(action==="detail"){researchEvent("ad_detail_view",{entity_type:"ad"});adDetails(id)}
+ if(action==="lpopen"){researchEvent("ad_preview_open",{entity_type:"ad",source:"loading_panel"});previewAd(id);return}
  if(action==="remix"){openRemix({id,page:b.dataset.rpage||"",name:b.dataset.name||""});return}
  if(action==="remixcopy"){copyRemix(b);return}
  if(action==="save"){const a=findAd(id);if(a){const was=state.saved.has(id);if(was)state.saved.delete(id);else state.saved.set(id,a);save();renderCards();toast(was?"Removed from saved ideas":"Saved to your ideas ♥");if(!was)document.querySelectorAll('[data-action="save"][data-id="'+id+'"]').forEach(el=>{el.classList.add("pop");setTimeout(()=>el.classList.remove("pop"),500)});}}

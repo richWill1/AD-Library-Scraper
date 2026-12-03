@@ -285,13 +285,19 @@ export function brandMark(html: string, host: string) {
 }
 
 function officialInstagram(html: string) {
+  const profiles = instagramLinks(html);
+  return profiles.length === 1 ? profiles[0] : undefined;
+}
+
+// Every Instagram profile a page links to.
+function instagramLinks(html: string) {
   const profiles = new Set<string>();
   const reserved = new Set(['accounts','about','direct','explore','p','reel','reels','stories','tv','share','legal','challenge','web','privacy','press']);
   for (const [, href] of html.matchAll(/<a\b[^>]*\shref\s*=\s*["']([^"']+)["']/gi)) {
     const handle = href.match(/^(?:https:)?\/\/(?:www\.)?instagram\.com\/([a-z0-9._]{1,30})\/?(?:[?#].*)?$/i)?.[1].toLowerCase();
     if (handle && !reserved.has(handle)) profiles.add(handle);
   }
-  return profiles.size === 1 ? [...profiles][0] : undefined;
+  return [...profiles];
 }
 
 export function readOfficialSite(html: string, finalHost: string, requestedHost: string, query: string): SiteHit | null {
@@ -524,6 +530,13 @@ async function readCap(res: Response) {
     offset += take;
   }
   return new TextDecoder('utf-8', {fatal: false}).decode(buf);
+}
+
+// The Instagram profiles an official website links to (up to five).
+export async function websiteInstagram(host: string, request: typeof fetch = fetch): Promise<string[]> {
+  if (!publicHost(host)) return [];
+  const site = await fetchSite(host, request);
+  return site.html ? instagramLinks(site.html).slice(0, 5) : [];
 }
 
 async function fetchSite(host: string, request: typeof fetch): Promise<{reached: boolean; html: string; finalHost: string}> {
