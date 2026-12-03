@@ -515,11 +515,36 @@ function renderBrandTabs(){
  const brand=selectedBrand(),current=area();
  const show=!TRACKER&&!!brand&&["paid-media","organic-social"].includes(current)&&state.view!=="saved";
  el.hidden=!show;document.body.classList.toggle("has-brandtabs",show);
- if(!show)return;
+ if(!show){renderBrandGuide();return}
  const tab=(target,label,detail)=>{return '<a class="brandtab" data-workspace="'+target+'" href="'+esc(workspaces.brandPath(target,brand,target==="paid-media"?paidViews.get(brand.id)||"discover":"organic"))+'"><span>'+label+'</span><small>'+detail+'</small></a>'};
  const html=tab("paid-media","Paid Ads","Meta ads")+tab("organic-social","Organic Instagram","Posts");
  if(el.dataset.markup!==html){const focused=el.contains(document.activeElement)?document.activeElement.dataset.workspace:"";el.innerHTML=html;el.dataset.markup=html;if(focused)el.querySelector('[data-workspace="'+focused+'"]')?.focus()}
  for(const link of el.querySelectorAll("a")){if(link.dataset.workspace===current)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current")}
+ renderBrandGuide();
+}
+// Below the tiles each brand tab explains its own data: how to read paid ads
+// and their longevity on Paid Ads, posting rhythm and public engagement on
+// Organic Instagram. It replaces the homepage radar and "How AdSnoop works".
+function renderBrandGuide(){
+ const el=$("brandGuide");if(!el)return;
+ const brand=selectedBrand(),current=area();
+ const show=document.body.classList.contains("has-brandtabs")&&!!brand;
+ el.hidden=!show;if(!show){el.dataset.markup="";return}
+ const name=esc(brand.name),paid=current==="paid-media";
+ const other=paid?workspaces.brandPath("organic-social",brand,"organic"):workspaces.brandPath("paid-media",brand,paidViews.get(brand.id)||"discover");
+ const step=(t,p)=>'<li><h3>'+t+'</h3><p>'+p+'</p></li>';
+ const faq=(q,a)=>'<details><summary>'+q+'</summary><p>'+a+'</p></details>';
+ const link=(href,kicker,title,copy)=>'<a href="'+esc(href)+'"><span>'+kicker+'</span>'+title+'<small>'+copy+'</small></a>';
+ const html=paid
+  ?'<div class="wrap"><p class="eyebrow">Paid Ads · '+name+'</p><h2 id="brandGuideTitle">Reading '+name+'’s paid ads.</h2><p class="learn-lede">Every ad above is running now on Facebook or Instagram in the UK. Here’s what to look at first, and how far the public data goes.</p>'+
+   '<ol class="learn-steps">'+step("Start with the long-runners","Brands rarely keep paying for an ad that isn’t working. Sort by longest running and study the hook, offer and format of the ads that have lasted.")+step("Then look at what’s new","Ads launched in the last few weeks show what "+name+" is testing right now: new angles, offers or formats worth watching.")+step("Use reach as a guide","UK reach is Meta’s own estimate of how many people saw an ad. Use it to compare ads, not as a spend or results figure.")+'</ol>'+
+   '<h3 class="learn-h3">Keep going</h3><div class="bg-next">'+link(other,"Organic Instagram","See "+name+"’s Instagram posts","Compare what they post with what they pay to promote.")+link("/tracker","My competitors","Track "+name+" against your brand","Free account · 1 brand · up to 5 competitors.")+link("/angles","Angles","Creative angles worth testing","UK examples of hooks and offers you can adapt.")+'</div>'+
+   '<h3 class="learn-h3">About this data</h3><div class="learn-faq">'+faq("Can I see how much "+name+" spends?","No. Meta doesn’t publish spend or results for commercial ads in the UK. The public signals are UK reach estimates, how long each ad has run and how often new ads launch.")+faq("Why are some ads grouped together?","Brands often run the same creative several times with small changes in copy or placement. AdSnoop groups those into one distinct creative so you see each idea once.")+faq("Are these all of "+name+"’s ads?","They are the ads Meta’s Ad Library lists as active in the UK for this Facebook Page. Ads run from other Pages, or only outside the UK, won’t appear here.")+faq("How up to date is this?","The ads are fetched from Meta’s Ad Library when you open the page, so they show what is live today.")+'</div></div>'
+  :'<div class="wrap"><p class="eyebrow">Organic Instagram · '+name+'</p><h2 id="brandGuideTitle">Reading '+name+'’s Instagram.</h2><p class="learn-lede">These are '+name+'’s latest public posts on Instagram. Organic posts show how the brand talks to people who already follow it, which is often different from its ads.</p>'+
+   '<ol class="learn-steps">'+step("Check the posting rhythm","How often "+name+" posts, and whether it slows down or speeds up around launches and sales, shows how much it invests in its own channel.")+step("Compare the format mix","Reels, carousels and single images each suit different stories. A shift in mix often signals a new content plan.")+step("Read engagement carefully","Likes and comments are public counts. Some posts may also have been boosted as ads, so compare posts with each other rather than against other brands.")+'</ol>'+
+   '<h3 class="learn-h3">Keep going</h3><div class="bg-next">'+link(other,"Paid Ads","See "+name+"’s paid ads","Spot which organic ideas they also pay to promote.")+link("/tracker","My competitors","Track "+name+" against your brand","Free account · 1 brand · up to 5 competitors.")+link("/angles","Angles","Creative angles worth testing","UK examples of hooks and offers you can adapt.")+'</div>'+
+   '<h3 class="learn-h3">About this data</h3><div class="learn-faq">'+faq("Where do these posts come from?","From Instagram’s public profile data for business and creator accounts. Private and personal accounts can’t be shown.")+faq("Is this the right account?","Use Change profile at the top of this tab to pick a different Instagram account, for example a UK or regional one. Your choice is remembered on this device.")+faq("Why do some videos open on Instagram?","Instagram doesn’t share the video file for some posts, often reels with licensed music. Those show a cover image and a link to watch on Instagram.")+faq("How many posts are included?","The latest 30 posts. The summary at the top covers the time range you choose and says when the posts loaded don’t cover all of it.")+'</div></div>';
+ if(el.dataset.markup!==html){el.innerHTML=html;el.dataset.markup=html}
 }
 function renderViewTabs(){
  renderBrandTabs();
