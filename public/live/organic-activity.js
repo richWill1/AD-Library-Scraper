@@ -361,9 +361,17 @@
     const formRow = node('div', null, 'oa-form-row'); formRow.append(input, submit);
     form.append(label, formRow);
     const suggestionsBox = node('div', null, 'oa-suggestions');
+    // Examples of what can be entered, plus free ways to find the handle.
+    const slug = brand.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, ' ').trim().split(/[^a-z0-9]+/).filter(Boolean);
+    const guess = slug.slice(0, 3).join('_') || 'brand';
+    input.placeholder = 'e.g. @' + guess + ' or instagram.com/' + guess;
+    const examples = node('p', null, 'oa-help oa-examples');
+    examples.append(node('span', 'You can enter '), node('strong', '@' + guess), node('span', ', ' + guess + ' or a link like '), node('strong', 'instagram.com/' + guess), node('span', '. Not sure? '),
+      external('Search Instagram for ' + brand + ' ↗', 'https://www.instagram.com/explore/search/keyword/?' + new URLSearchParams({q: brand})), node('span', ' or '),
+      external('search the web ↗', 'https://www.google.com/search?' + new URLSearchParams({q: brand + ' instagram'})), node('span', ', then paste the profile link here.'));
     const help = node('p', 'Only public Instagram business and creator profiles can be shown. Your choice is saved in this browser for ' + brand + '.', 'oa-help');
     const reset = node('button', 'Reset to AdSnoop’s match', 'linkbutton'); reset.type = 'button'; reset.hidden = true;
-    change.append(form, suggestionsBox, help, reset);
+    change.append(form, examples, suggestionsBox, help, reset);
 
     const status = node('div', null, 'oa-status'); status.setAttribute('role', 'status');
     const results = node('div', null, 'oa-results');
