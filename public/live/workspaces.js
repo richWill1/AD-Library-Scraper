@@ -85,6 +85,10 @@
     const {subsection} = read();
     panel.hidden = false;
     document.querySelector(".skip").href = "#commerce-workspace";
+    if (panel.hasAttribute('data-commerce-paused')) {
+      refreshNav();
+      return;
+    }
     for (const link of panel.querySelectorAll('[data-commerce]')) {
       if (link.dataset.commerce === subsection) link.setAttribute('aria-current','page'); else link.removeAttribute('aria-current');
     }
