@@ -4,7 +4,7 @@ import { directoryPage } from '@/lib/advertiser-directory';
 import { websiteInstagram } from '@/lib/advertiser-discovery';
 import { LookupError, handlePattern, instagramProfile } from '@/lib/instagram-discovery';
 import { brandKey, candidateHandles, scopeOf, siteKey, splitBrand } from '@/lib/instagram-match';
-import { pageInstagram, searchInstagram } from '@/lib/instagram-web';
+import { searchInstagram } from '@/lib/instagram-web';
 
 type Mapping = {handle: string; igId?: string; evidence?: string; scope?: 'global' | 'regional'};
 const sites = new Map<string, {handles: string[]; expires: number}>();
@@ -48,12 +48,13 @@ export async function GET(request: Request) {
     }
   }
 
-  // Real sources first: the Page's linked Instagram account and a web search
-  // for the brand's Instagram. Guessed usernames fill the rest of the list.
-  let linked: string[] = [], searched: string[] = [];
+  // Real sources first (the website's links, a web search when configured).
+  // Guessed usernames fill the rest of the list.
+  let searched: string[] = [];
   if (!confirmed) {
-    [linked, searched] = await Promise.all([pageInstagram(page), searchInstagram(name)]);
-    if (linked.length) confirmed = {handle: linked[0], evidence: 'Linked to ' + name + '’s Facebook Page', source: 'page'};
+    // Meta doesn't share the Instagram account linked to other brands' Pages
+    // with our token (403), so only the web search runs, and only with a key.
+    searched = await searchInstagram(name);
   }
   const checks = new Set([...onSite, ...searched, ...candidateHandles(name, host, category)]);
   // A regional confirmed account never hides the global one: offer it too.
