@@ -4,6 +4,29 @@
   const storageKey = 'adsnoop-tiktok-shop-v1';
   const types = {shop:'Shop', product:'Product', creator:'Creator', video:'Video'};
   const sections = {products:'product', creators:'creator', videos:'video'};
+  const awards = {
+    url:'https://newsroom.tiktok.com/tiktok-shop-awards-2025?lang=en-GB',
+    label:'TikTok Shop UK Awards · Dec 2025'
+  };
+  const shoppingReport = {
+    url:'https://newsroom.tiktok.com/tiktok-shopping-report/?lang=en-GB',
+    label:'TikTok UK Shopping Report · Jul 2025'
+  };
+  const productExamples = [
+    {title:'Wonderskin Lip Stain', category:'Beauty', note:'Explore shade reveals, wear tests and how creators demonstrate the finish.', source:shoppingReport},
+    {title:'P.Louise Bad B*tch Lip Duo', category:'Beauty', note:'Compare how creators show the two products together and explain how to use them.', source:shoppingReport},
+    {title:'RedHut Steam Cleaner', category:'Electronics', note:'Look for before-and-after shots and how quickly the demo shows a visible result.', source:awards},
+    {title:'The Ordinary Age Support Duo', category:'Beauty', note:'See how creators explain where each product fits into a routine.', source:awards},
+    {title:'STRAAME Dubai Chocolate', category:'Food', note:'Compare taste reactions, cross-section reveals and the way creators introduce the product.', source:awards},
+    {title:'POP MART Labubu', category:'Collectibles', note:'Look for unboxing formats and how creators build anticipation for the reveal.', source:shoppingReport}
+  ];
+  const creatorExamples = [
+    {title:'@fleureleanorgreen', category:'Beauty', note:'Beauty category winner at the 2025 UK awards.', source:awards},
+    {title:'@officialsamanthalouise', category:'Fashion', note:'Fashion category winner at the 2025 UK awards.', source:awards},
+    {title:'@todaysshoppicks', category:'Electronics', note:'Electronics category winner at the 2025 UK awards.', source:awards},
+    {title:'@charzreviews', category:'LIVE shopping', note:'Recognised for live commerce at the 2025 UK awards.', source:awards}
+  ];
+  const topAds = 'https://ads.tiktok.com/business/creativecenter/inspiration/topads/pc/en';
   const briefFields = {audience:'Target audience', concept:'Concept', opening:'Opening line', demo:'Product demonstration', offer:'Offer', cta:'Call to action', metric:'Success metric'};
   let state = {evidence:[], briefs:[]};
   let storageAvailable = true;
@@ -252,15 +275,39 @@
     show();
   }
 
+  function researchExamples(kind, limit) {
+    const isProduct = kind === 'product';
+    const area = block(isProduct ? 'UK products to research' : 'UK creators to research',
+      'Curated examples from TikTok’s published UK reports. The source dates show when TikTok featured them.');
+    const grid = node('div', '', 'tt-grid');
+    for (const example of (isProduct ? productExamples : creatorExamples).slice(0, limit)) {
+      const card = node('article', '', 'tt-card');
+      card.append(node('p', example.category, 'tt-meta'), node('h3', example.title), node('p', example.note));
+      const destination = isProduct
+        ? 'https://www.tiktok.com/search?q=' + encodeURIComponent(example.title)
+        : 'https://www.tiktok.com/' + example.title;
+      const actions = node('div', '', 'tt-actions');
+      actions.append(external(isProduct ? 'Find on TikTok ↗' : 'Open creator ↗', destination));
+      const source = external(example.source.label + ' ↗', example.source.url);
+      source.className = 'tt-source';
+      card.append(actions, source);
+      grid.append(card);
+    }
+    area.append(grid);
+    if (isProduct && limit) area.append(link('See all UK products', '/tiktok-shop/products', 'tt-button'));
+  }
+
   function discovery() {
     const area = block('Start your UK research',
       'Find examples on TikTok, save the source links and note what you observe. Build a creative brief from the examples worth testing.');
     const tools = node('div', '', 'tt-tools');
     tools.append(link('Open watchlist', '/tiktok-shop/shops', 'tt-button tt-primary'),
-      external('Explore TikTok Top Ads ↗', 'https://ads.tiktok.com/business/creativecenter/inspiration/topads/pc/en'),
+      external('Explore TikTok Top Ads ↗', topAds),
       link('Compare observed prices', '/tiktok-shop/trends', 'tt-button'));
     const saved = state.evidence.length;
-    area.append(tools, node('p', saved === 1 ? '1 saved example' : saved + ' saved examples'));
+    if (saved) area.append(node('p', saved === 1 ? '1 saved example' : saved + ' saved examples'));
+    area.append(tools);
+    researchExamples('product', 3);
   }
 
   function priceTrends() {
@@ -340,7 +387,15 @@
     if (section === 'overview') discovery();
     else if (section === 'trends') priceTrends();
     else if (section === 'briefs') briefList();
-    else evidenceList(sections[section]);
+    else {
+      if (section === 'products') researchExamples('product');
+      if (section === 'creators') researchExamples('creator');
+      if (section === 'videos') {
+        const sources = block('Find TikTok videos to study', 'Browse ad examples, then save a video link to review its hook, demo and call to action.');
+        sources.append(external('Explore TikTok Top Ads ↗', topAds));
+      }
+      evidenceList(sections[section]);
+    }
   }
 
   window.adsnoopTikTokShop = {render};
