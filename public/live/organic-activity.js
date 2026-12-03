@@ -397,7 +397,7 @@
       line.append(external('@' + active.handle + ' ↗', profileUrl(active.handle), 'oa-handle'));
       const scope = scopeLabel(active);
       if (active.scope === 'regional') line.append(node('span', scope, 'oa-tag oa-tag-region'));
-      const source = {user: 'Chosen by you', curated: 'Confirmed match', website: 'Linked from the brand’s website', instagram: 'Profile links to the brand’s website', suggestion: 'Suggested match'}[active.source] || '';
+      const source = {user: 'Chosen by you', curated: 'Confirmed match', website: 'Linked from the brand’s website', instagram: 'Profile links to the brand’s website', page: 'Linked to their Facebook Page', suggestion: 'Suggested match'}[active.source] || '';
       if (source) line.append(node('span', source, 'oa-tag' + (active.source === 'user' ? ' oa-tag-user' : '')));
       text.append(line);
       if (profile) text.append(node('small', (profile.name || profile.username) + ' · ' + number(profile.followers_count) + ' followers · ' + number(profile.media_count) + ' posts'));
@@ -426,7 +426,8 @@
         if (scope) tags.append(node('span', scope, 'oa-tag' + (item.scope === 'regional' ? ' oa-tag-region' : '')));
         if (item.linksSite) tags.append(node('span', 'Links to their website', 'oa-tag oa-tag-user'));
         else if (item.onSite) tags.append(node('span', 'On their website', 'oa-tag oa-tag-user'));
-        if (item.nameMatches === false && !item.linksSite && !item.onSite) tags.append(node('span', 'Different name', 'oa-tag oa-tag-warn'));
+        else if (item.found) tags.append(node('span', 'Found in web search', 'oa-tag oa-tag-user'));
+        if (item.nameMatches === false && !item.linksSite && !item.onSite && !item.found) tags.append(node('span', 'Different name', 'oa-tag oa-tag-warn'));
         if (tags.childElementCount) button.append(tags);
         button.setAttribute('aria-label', 'Use @' + item.handle + (scope ? ', ' + scope.replace(' · ', ' ') + ' profile' : ''));
         button.onclick = () => choose({handle: item.handle, igId: item.igId, scope: item.scope, region: item.region}, 'suggestion');
