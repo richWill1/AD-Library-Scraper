@@ -21,7 +21,8 @@ async function remember(key: string, work: () => Promise<string[]>) {
 export function instagramHandlesIn(text: string) {
   const out: string[] = [];
   const decoded = text.replace(/%2F/gi, '/').replace(/%3A/gi, ':').replace(/\\\//g, '/');
-  for (const match of decoded.matchAll(/instagram\.com\/([A-Za-z0-9._]{1,30})(?=[/?"'&<\s#]|$)/g)) {
+  // Plain links, and search-result breadcrumbs such as "instagram.com › brand".
+  for (const match of decoded.matchAll(/instagram\.com(?:\/|\s*(?:›|&#8250;|&rsaquo;|&#x203a;)\s*)([A-Za-z0-9._]{1,30})(?=[/?"'&<\s#›]|$)/gi)) {
     const handle = match[1].toLowerCase().replace(/\.+$/, '');
     if (handlePattern.test(handle) && !RESERVED.has(handle) && !out.includes(handle)) out.push(handle);
   }
@@ -40,13 +41,22 @@ export function searchInstagram(query: string) {
   if (q.length < 3) return Promise.resolve([] as string[]);
   return remember('search:' + q.toLowerCase(), async () => {
     const terms = q + ' instagram';
-    const sources = [
-      () => page('https://html.duckduckgo.com/html/?' + new URLSearchParams({q: terms, kl: 'uk-en'})),
-      () => page('https://www.bing.com/search?' + new URLSearchParams({q: terms, cc: 'GB', setlang: 'en-GB'})),
+    const sources: [string, string][] = [
+      ['duckduckgo', 'https://html.duckduckgo.com/html/?' + new URLSearchParams({q: terms, kl: 'uk-en'})],
+      ['duckduckgo-lite', 'https://lite.duckduckgo.com/lite/?' + new URLSearchParams({q: terms, kl: 'uk-en'})],
+      ['bing', 'https://www.bing.com/search?' + new URLSearchParams({q: terms, cc: 'GB', setlang: 'en-GB'})],
+      ['mojeek', 'https://www.mojeek.com/search?' + new URLSearchParams({q: terms})],
+      ['brave', 'https://search.brave.com/search?' + new URLSearchParams({q: terms})],
     ];
-    for (const source of sources) {
-      try { const found = instagramHandlesIn(await source()); if (found.length) return found.slice(0, 6); } catch {}
+    const notes: string[] = [];
+    for (const [name, url] of sources) {
+      try {
+        const found = instagramHandlesIn(await page(url));
+        if (found.length) return found.slice(0, 6);
+        notes.push(name + ':none');
+      } catch (error) { notes.push(name + ':' + (error instanceof Error ? error.message : 'error')); }
     }
+    console.warn('[instagram-web] no Instagram results for a search', notes.join(' '));
     return [];
   });
 }
