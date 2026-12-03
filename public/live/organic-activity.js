@@ -376,6 +376,7 @@
     };
     changeButton.onclick = () => { setChange(change.hidden); if (!change.hidden) input.focus(); };
 
+    let baseSuggestions = null; // suggestions to restore when the search box is cleared
     let match = null;          // trusted match from the server, if any
     let active = null;         // {handle, igId, source, scope, region, evidence}
     let override = savedOverride(accountKey, page, userId);
@@ -406,6 +407,7 @@
     }
 
     function renderSuggestions(list, heading) {
+      if (heading !== 'Matching Instagram profiles') baseSuggestions = {list, heading};
       suggestionsBox.replaceChildren();
       const items = (list || []).filter(item => item.handle !== active?.handle);
       if (!items.length) return;
@@ -448,6 +450,30 @@
       if (!handle) { status.textContent = 'Enter an Instagram @handle or a link to an Instagram profile.'; input.focus(); return; }
       choose({handle, ...scopeOfLocal(handle)}, /instagram\.com/i.test(input.value) ? 'profile_url' : 'manual_entry');
     };
+    // Type-ahead: as the person types, show matching public profiles to pick from.
+    let typeTimer = 0, typeJob = null;
+    input.addEventListener('input', () => {
+      clearTimeout(typeTimer); typeJob?.abort();
+      const text = input.value.trim();
+      if (/instagram\.com/i.test(text) || text.replace(/^@/, '').length < 2) {
+        if (baseSuggestions) renderSuggestions(baseSuggestions.list, baseSuggestions.heading); else suggestionsBox.replaceChildren();
+        return;
+      }
+      typeTimer = setTimeout(async () => {
+        const controller = typeJob = new AbortController();
+        suggestionsBox.replaceChildren(node('p', 'Searching Instagram for “' + text + '”…', 'oa-suggest-head'));
+        try {
+          const response = await fetch('/api/instagram-search?' + new URLSearchParams({q: text, name: brand}), {signal: controller.signal});
+          const data = await response.json();
+          if (controller.signal.aborted || !alive()) return;
+          if (data.results?.length) renderSuggestions(data.results, 'Matching Instagram profiles');
+          else suggestionsBox.replaceChildren(node('p', data.connection ? 'Instagram search is busy right now. You can still enter the exact @handle.' : 'No public business or creator profile found for “' + text + '”. Check the spelling, or paste their profile link.', 'oa-suggest-head'));
+          track('instagram_profile_search', {results: data.results?.length || 0});
+        } catch (error) {
+          if (!controller.signal.aborted && alive()) suggestionsBox.replaceChildren(node('p', 'Couldn’t search Instagram just now. You can still enter the exact @handle.', 'oa-suggest-head'));
+        }
+      }, 450);
+    });
     reset.onclick = () => {
       clearOverride(accountKey); override = null;
       active = match?.confirmed ? {...match.confirmed} : null;
