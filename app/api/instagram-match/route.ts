@@ -65,7 +65,7 @@ export async function GET(request: Request) {
   const keys = [base, brandKey(name.split(/\s+&\s+/)[0]), label].filter(key => key.length >= 2);
   const namesBrand = (value: string) => { const key = brandKey(value); return keys.some(k => key.startsWith(k) || k.startsWith(key) && key.length >= 3); };
   const found = [];
-  const list = [...checks].slice(0, 18);
+  const list = [...checks].slice(0, 10);
   // Small batches keep a first visit within the lookup limits.
   for (let i = 0; i < list.length && !connection; i += 4) {
     found.push(...await Promise.all(list.slice(i, i + 4).map(async handle => {
