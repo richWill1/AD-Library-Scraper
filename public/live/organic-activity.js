@@ -201,6 +201,15 @@
     return card;
   }
 
+  // https://www.instagram.com/reel/ABC/ -> https://www.instagram.com/reel/ABC/embed/
+  function embedUrl(permalink) {
+    try {
+      const url = new URL(permalink);
+      if (url.protocol !== 'https:' || !/(^|\.)instagram\.com$/.test(url.hostname)) return '';
+      const match = url.pathname.match(/^\/(p|reel|tv)\/([A-Za-z0-9_-]+)/);
+      return match ? 'https://www.instagram.com/' + match[1] + '/' + match[2] + '/embed/' : '';
+    } catch { return ''; }
+  }
   let viewer;
   function openViewer(post) {
     viewer?.remove();
@@ -225,6 +234,15 @@
         if (index === 0 && !reducedMotion()) video.autoplay = true;
         video.onerror = () => { video.remove(); still(); slide.append(node('small', 'This video can only be played on Instagram.')); };
         slide.append(video);
+      } else if (item.media_type === 'VIDEO' && embedUrl(post.permalink) && items.length === 1) {
+        // Instagram leaves out the video file for many reels (often ones with
+        // licensed music). Its own embed plays them here instead of sending
+        // people away to Instagram.
+        const frame = node('iframe', null, 'oa-embed');
+        frame.src = embedUrl(post.permalink); frame.title = 'Instagram video player';
+        frame.loading = 'eager'; frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; frame.setAttribute('allowfullscreen', '');
+        frame.referrerPolicy = 'strict-origin-when-cross-origin';
+        slide.classList.add('oa-slide-embed'); slide.append(frame);
       } else {
         still();
         if (item.media_type === 'VIDEO') slide.append(node('small', 'This video can only be played on Instagram.'));
@@ -282,6 +300,10 @@
     document.body.append(viewer);
     viewer.showModal();
     close.focus();
+    // Start the first video once the viewer is on screen; some browsers ignore
+    // the autoplay attribute on media added inside a dialog.
+    const first = track_.querySelector('.oa-slide video');
+    if (first && !reducedMotion()) first.play().catch(() => {});
     track('organic_post_open', {entity_type: 'post'});
   }
 
