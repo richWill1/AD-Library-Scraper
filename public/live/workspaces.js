@@ -3,7 +3,7 @@
   const paidPath = {discover:'/ads', intel:'', insights:'/messaging', history:'/history', saved:'/saved'};
   const commerce = new Map([
     ['products', 'Products'], ['shops', 'Shops and sellers'],
-    ['creators', 'Creators and affiliates'], ['videos', 'Shoppable videos'], ['trends', 'Trends']
+    ['creators', 'Creators and affiliates'], ['videos', 'Shoppable videos'], ['trends', 'Trends'], ['briefs', 'Creative briefs']
   ]);
   const labels = {home:'Home', 'paid-media':'Paid Media', 'organic-social':'Organic Social', 'tiktok-shop':'TikTok Shop', 'my-competitors':'My Competitors'};
   function read(path = location.pathname) {
@@ -85,12 +85,11 @@
     const {subsection} = read();
     panel.hidden = false;
     document.querySelector(".skip").href = "#commerce-workspace";
-    panel.querySelector('h1').textContent = subsection === 'overview' ? 'TikTok Shop' : commerce.get(subsection);
     for (const link of panel.querySelectorAll('[data-commerce]')) {
       if (link.dataset.commerce === subsection) link.setAttribute('aria-current','page'); else link.removeAttribute('aria-current');
     }
     refreshNav();
-    emit('feature_unavailable', {intelligence_area:'tiktok_shop', platform:'tiktok_shop', subsection});
+    window.adsnoopTikTokShop.render(subsection);
   }
   if (read().area === 'tiktok-shop') {
     addEventListener('popstate', renderCommerce);
