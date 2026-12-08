@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 // Main AdSnoop service config. Previews without Meta credentials forward
 // research requests to the main service, which keeps credentials private.
-const backend = "https://ad-library-scraper-94t0.onrender.com";
+const backend = "https://adsnoop-web.onrender.com";
 const livePages = {
   "/": "index",
   "/christmas-ads": "christmas",
@@ -12,6 +12,7 @@ const livePages = {
   "/information-security": "information-security",
   "/terms": "terms",
   "/data-deletion": "data-deletion",
+  "/workspace": "personal-workspace",
 };
 
 const seoLive = new Set(["/christmas-ads", "/black-friday-ads", "/meta-updates"]);
@@ -51,6 +52,7 @@ const nextConfig: NextConfig = {
         headers: [{ key: "X-Robots-Tag", value: "noindex" }],
       },
       ...["/paid-media/:path+", "/organic-social/:path+", "/tiktok-shop/:path*", "/my-competitors/:path*"].map(source => ({ source, headers: [{ key: "X-Robots-Tag", value: "noindex" }] })),
+      { source: "/workspace/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
       { source: "/workspace-landing/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
       { source: "/tracker", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
       ...["preview\\.adsnoop\\.co\\.uk", ".*\\.onrender\\.com"].map(value => ({
@@ -86,7 +88,7 @@ const nextConfig: NextConfig = {
     ];
     // A service with its own Meta token uses its own API routes; a preview
     // without one forwards public research requests to the main service.
-    if (process.env.META_ACCESS_TOKEN?.trim() || process.env.RENDER_SERVICE_ID === "srv-db3ufoad0e5s73f5dudg") return { beforeFiles: home, afterFiles: [], fallback: [] };
+    if (process.env.META_ACCESS_TOKEN?.trim() || process.env.RENDER_SERVICE_ID === "srv-dc8rlcjrjlhs73fc6fpg") return { beforeFiles: home, afterFiles: [], fallback: [] };
 
     return {
       beforeFiles: [

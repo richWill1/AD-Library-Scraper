@@ -26,7 +26,7 @@ type Job={status:'running';fetched:number;phase:string;started:number;promise:Pr
 const COUNTRIES:Record<string,string[]>={GB:['GB'],EU_UK:['GB','AT','BE','BG','HR','CY','CZ','DK','EE','FI','FR','DE','GR','HU','IE','IT','LV','LT','LU','MT','NL','PL','PT','RO','SK','SI','ES','SE']};
 const DIRECT_CAP=2500,RELAY_CAP=1000;
 const TTL_COMPLETE=6*3600e3,TTL_PARTIAL=3600e3,FAIL_TTL=5*60e3;
-const MAIN='https://ad-library-scraper-94t0.onrender.com';
+const MAIN='https://adsnoop-web.onrender.com';
 const cache=new Map<string,{at:number;data:CompareDataset}>();
 const failures=new Map<string,{at:number;error:string}>();
 const jobs=new Map<string,Job>();

@@ -18,9 +18,9 @@ export const runtime = 'nodejs';
 //     keyword search's newest-first results have moved past them,
 //  3. a season archive that keeps every matching ad we have ever seen, so
 //     coverage builds up over the season instead of resetting each refresh.
-const MAIN_SERVICE = 'srv-db3ufoad0e5s73f5dudg';
+const MAIN_SERVICE = 'srv-dc8rlcjrjlhs73fc6fpg';
 const IS_MAIN = process.env.RENDER_SERVICE_ID === MAIN_SERVICE;
-const ORIGIN = process.env.ADS_ORIGIN || 'https://ad-library-scraper-94t0.onrender.com';
+const ORIGIN = process.env.ADS_ORIGIN || 'https://adsnoop-web.onrender.com';
 const TTL = 4 * 3600 * 1000;
 const LIVE_WINDOW = 30 * 3600 * 1000; // seen within this long = still running
 const ROTATE_PER_RUN = 50; // brand pages per refresh; ~250 brands cycle in about a day
@@ -316,7 +316,7 @@ function refresh(key: string) {
 // One event at a time, so the two never compete for Meta's rate limit.
 let scheduled = false;
 function scheduleRefresh() {
-  if (scheduled || !IS_MAIN) return;
+  if (scheduled || !IS_MAIN || process.env.SEASONAL_BACKGROUND_ENABLED !== 'true') return;
   scheduled = true;
   const tick = async () => { try { directToken = (await getMetaCredential()).token || ''; await loadLookups(); await resolveBrands(); } catch {} for (const k of Object.keys(EVENTS)) { const h = cache.get(k); if (!h || Date.now() - h.at > TTL - 15 * 60000) { try { await refresh(k); } catch {} } } };
   setTimeout(tick, 5000); setInterval(tick, 20 * 60000).unref?.();

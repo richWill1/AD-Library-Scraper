@@ -1,0 +1,33 @@
+// Private workspace input model. Only explicit, bounded fields cross the API.
+export type Kind = 'ad' | 'collection' | 'competitor' | 'research' | 'brief';
+export class WorkspaceError extends Error {
+  constructor(public status:number, message:string, public code='INVALID_REQUEST'){super(message);}
+}
+export const text=(v:unknown,max=200)=>typeof v==='string'?v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').trim().slice(0,max):'';
+export function required(v:unknown,max=200){const s=text(v,max);if(!s)throw new WorkspaceError(400,'Please enter a name.');return s;}
+export const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+export const pageId=(v:unknown)=>typeof v==='string'&&/^\d{1,30}$/.test(v)?v:'';
+function website(v:unknown){const s=text(v,500);if(!s)return '';try{const u=new URL(s);if(u.protocol!=='https:'||u.username||u.password)throw Error();return u.origin+u.pathname;}catch{throw new WorkspaceError(400,'Use a full HTTPS website address.');}}
+export function projectData(v:any){return {name:required(v?.name,120),website:website(v?.website),industry:text(v?.industry,120),description:text(v?.description,3000),audience:text(v?.audience,2000),positioning:text(v?.positioning,2000),logo:website(v?.logo)};}
+export function entryData(kind:Kind,v:any):Record<string,unknown>{
+ if(!v||typeof v!=='object'||Array.isArray(v))throw new WorkspaceError(400,'Invalid content.');
+ if(kind==='ad'){
+  const id=pageId(v.id);if(!id)throw new WorkspaceError(400,'A valid Meta ad ID is required.');
+  const thumbnail=typeof v.thumbnail==='string'&&new RegExp('^https://media\\.adsnoop\\.co\\.uk/creatives/v1/'+id+'/[a-zA-Z0-9_.-]+$').test(v.thumbnail)?v.thumbnail:'';
+  return {id,thumbnail,platform:'meta',pageId:pageId(v.pageId),pageName:text(v.pageName,200),title:text(v.title,600),copy:text(v.copy,12000),start:text(v.start,40),end:text(v.end,40),format:text(v.format,40),platforms:Array.isArray(v.platforms)?v.platforms.filter((x:unknown)=>typeof x==='string').map((x:string)=>text(x,40)).slice(0,10):[],reach:typeof v.reach==='number'&&Number.isFinite(v.reach)&&v.reach>=0?v.reach:null,notes:text(v.notes,5000),sourceUrl:`https://www.facebook.com/ads/library/?id=${id}`};
+ }
+ if(kind==='collection')return {name:required(v.name,120),description:text(v.description,2000)};
+ if(kind==='competitor'){
+  const id=pageId(v.pageId||v.id);if(!id)throw new WorkspaceError(400,'Enter a numeric Meta Page ID.');
+  return {name:required(v.name,200),pageId:id,website:website(v.website),relationship:'user-confirmed'};
+ }
+ if(kind==='research'){
+  const query=required(v.query,200),id=pageId(v.pageId),area=v.area==='organic-social'?'organic-social':'paid-media';
+  const section=['ads','messaging','history'].includes(v.section)?v.section:'ads';
+  const coverage=v.coverage==='EU_UK'?'EU_UK':'GB';
+  return {name:text(v.name,200)||query,query,pageId:id,area,section,coverage,notes:text(v.notes,5000),path:id?`/${area}/${id}/${area==='paid-media'?'meta/'+section:'instagram'}?coverage=${coverage}`:`/paid-media?q=${encodeURIComponent(query)}`};
+ }
+ if(kind==='brief')return {name:required(v.name,200),content:text(v.content,24000)};
+ throw new WorkspaceError(400,'Unknown content type.');
+}
+export function kindOf(v:unknown):Kind {if(!['ad','collection','competitor','research','brief'].includes(String(v)))throw new WorkspaceError(400,'Unknown content type.');return v as Kind;}

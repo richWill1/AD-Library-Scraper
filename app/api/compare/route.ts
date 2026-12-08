@@ -15,8 +15,8 @@ function limited(req:NextRequest,kind:string,max:number){
 }
 async function token(){
  // Production uses its own Meta connection; the credential-free preview relays through production.
- if(process.env.RENDER_SERVICE_ID==='srv-db3ufoad0e5s73f5dudg'||process.env.META_ACCESS_TOKEN?.trim()||process.env.META_DATABASE_URL){
-  const main=process.env.RENDER_SERVICE_ID==='srv-db3ufoad0e5s73f5dudg';
+ if(process.env.RENDER_SERVICE_ID==='srv-dc8rlcjrjlhs73fc6fpg'||process.env.META_ACCESS_TOKEN?.trim()||process.env.META_DATABASE_URL){
+  const main=process.env.RENDER_SERVICE_ID==='srv-dc8rlcjrjlhs73fc6fpg';
   try{return (await getMetaCredential()).token||(main?null:'');}catch{return main?null:'';}
  }
  return '';

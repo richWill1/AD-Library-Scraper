@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 // Each answer is cached for a day (memory, then the R2 snapshot store), so a
 // popular site costs one set of Meta lookups a day, not one per click.
 const DAY = 24 * 3600 * 1000, MISS = 3600 * 1000;
-const IS_MAIN = process.env.RENDER_SERVICE_ID === 'srv-db3ufoad0e5s73f5dudg';
+const IS_MAIN = process.env.RENDER_SERVICE_ID === 'srv-dc8rlcjrjlhs73fc6fpg';
 // LOOKUP_ORIGIN lets a local copy borrow another AdSnoop site's routes for testing.
 const SELF = process.env.LOOKUP_ORIGIN || `http://127.0.0.1:${process.env.PORT || 3000}`;
 const ID = /^\d{1,30}$/, PAGES = 4;

@@ -6,7 +6,7 @@ export const runtime='nodejs';
 export const dynamic='force-dynamic';
 // Signed-in users only. The server looks up the ad's text and image itself
 // (never ad text sent by the browser), so this can't be used to run arbitrary prompts.
-const ORIGIN=process.env.ADS_ORIGIN||'https://ad-library-scraper-94t0.onrender.com';
+const ORIGIN=process.env.ADS_ORIGIN||'https://adsnoop-web.onrender.com';
 const ID=/^\d{1,30}$/;
 const USER_DAILY=Number(process.env.REMIX_USER_DAILY_LIMIT||30);
 const users=new Map<string,{day:string;n:number;at:number;minute:number}>();

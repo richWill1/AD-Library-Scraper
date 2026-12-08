@@ -9,7 +9,7 @@ export async function register() {
     setTimeout(() => { void checkOrganicToken(); }, 15000);
     setInterval(() => { void checkOrganicToken(); }, 12 * 3600000).unref?.();
   }
-  if (process.env.RENDER_SERVICE_ID !== 'srv-db3ufoad0e5s73f5dudg') return;
+  if (process.env.RENDER_SERVICE_ID !== 'srv-dc8rlcjrjlhs73fc6fpg' || process.env.SEASONAL_BACKGROUND_ENABLED !== 'true') return;
   const port = process.env.PORT || '10000';
   setTimeout(() => {
     for (const event of ['christmas', 'black-friday']) fetch(`http://127.0.0.1:${port}/api/seasonal?event=${event}`, {cache: 'no-store'}).catch(() => {});

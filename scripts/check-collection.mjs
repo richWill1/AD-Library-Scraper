@@ -8,4 +8,4 @@ assert.equal(collectionItems({...c,collectedAt:new Date(now-7*3600000).toISOStri
 assert.equal(collectionItems({...c,collectedAt:'bad'},'123',now).length,0);
 assert.equal(collectionItems({...c,records:[{id:'123',url:url+'?oe=00000001'}]},'123',now).length,0);
 assert.equal(collectionItems({...c,records:[{id:'123',url:'https://evil.example/a'}]},'123',now).length,0);
-const actual=JSON.parse(fs.readFileSync('data/collected-media.json'));assert(collectionItems(actual,'1675773394116893',now).length);console.log('Collection checks passed: exact ad matching, duplicate removal, batch expiry, signed expiry, unsafe URL rejection and real Sharps collection.');
+const actual=JSON.parse(fs.readFileSync('data/collected-media.json'));assert(collectionItems(actual,'1675773394116893',Date.parse(actual.collectedAt)).length);assert.equal(collectionItems(actual,'1675773394116893',Date.parse(actual.collectedAt)+7*3600000).length,0);console.log('Collection checks passed: exact ad matching, duplicate removal, batch expiry, signed expiry, unsafe URL rejection and real Sharps collection.');

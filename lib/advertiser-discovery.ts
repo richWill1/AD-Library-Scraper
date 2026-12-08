@@ -37,7 +37,7 @@ type DirectoryPage = {id: string; name: string; alias?: string; category?: strin
 const DROP = new Set(['uk', 'ltd', 'limited', 'plc', 'inc', 'llp', 'co', 'official', 'online', 'gb']);
 const REJECT_PATH = new Set(['sharer', 'share', 'share.php', 'dialog', 'plugins', 'login', 'login.php', 'help', 'privacy', 'policies', 'settings', 'watch', 'reel', 'photo', 'photos', 'stories', 'groups', 'events', 'hashtag', 'marketplace', 'flx', 'ajax', 'tr', 'l.php', 'gaming', 'home', 'profile.php', 'ads']);
 const MULTI = ['co.uk', 'org.uk', 'ac.uk', 'gov.uk', 'com.au', 'co.nz', 'co.za', 'com.br', 'co.jp', 'co.in', 'com.sg'];
-const ADS_BACKEND = 'https://ad-library-scraper-94t0.onrender.com';
+const ADS_BACKEND = 'https://adsnoop-web.onrender.com';
 const MAX_HTML = 1_600_000;
 const metadataDeniedUntil = new Map<string, number>();
 function tokenKey(token: string) {

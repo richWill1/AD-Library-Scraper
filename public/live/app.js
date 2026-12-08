@@ -23,6 +23,7 @@ function routeTo(path, replace=false){
  if(location.pathname+location.search!==path)history[replace?"replaceState":"pushState"](null,"",path);
  workspaces.refreshNav();
 }
+window.adsnoopResearchContext=()=>({query:state.query||state.brand,name:state.brand,pageId:state.page,coverage:state.coverage,area:area()==="organic-social"?"organic-social":"paid-media",section:state.view==="insights"?"messaging":state.view==="history"?"history":"ads"});
 function saveBrand(){
  const brand=selectedBrand();if(!brand)return;
  const old=brands[brand.id];
@@ -443,7 +444,8 @@ function removeBrand(id){const t=tracker();t.brands=t.brands.filter(b=>b.id!==id
 function switchBrand(id){const t=tracker();if(t.brands.some(b=>b.id===id)){t.active=id;saveTracker(t)}}
 // Research desk: "Add to my competitors". With several brands, choose which ones.
 function toggleFollow(){
- if(!state.page)return;const comp={id:state.page,name:state.brand||"Advertiser"},t=tracker();
+ if(!state.page)return;
+ if(window.adsnoopPrivate?.isEnabled()){void window.adsnoopPrivate.saveCompetitor({id:state.page,name:state.brand||"Advertiser"}).catch(e=>toast(e.message));return;}const comp={id:state.page,name:state.brand||"Advertiser"},t=tracker();
  if(needAccount({kind:"comp",id:comp.id,name:comp.name}))return;
  if(t.brands.length>1){openBrandPicker(comp);return}
  const target=t.brands[0]?.id||"",on=isFollowed(comp.id);
@@ -1072,6 +1074,7 @@ async function initAuth(){
 async function authToken(){try{return auth.clerk&&auth.clerk.session?await auth.clerk.session.getToken():null}catch{return null}}
 async function onAuthChange(user){
  const id=user?user.id:"";
+ void window.adsnoopPrivate?.setAuth({userId:id,token:authToken,signup:()=>auth.clerk.openSignUp({}),signin:()=>auth.clerk.openSignIn({})});
  // Paid & organic comparison and Organic content panels are hidden until they are designed properly.
  const SHOW_RAW_PANELS=false;
  if(TRACKER&&SHOW_RAW_PANELS){window.mountOrganicContent?.(id,authToken);window.mountBrandCompare?.(id,authToken);}
@@ -2469,7 +2472,7 @@ document.addEventListener("click",e=>{
  if(action==="lpopen"){researchEvent("ad_preview_open",{entity_type:"ad",source:"loading_panel"});previewAd(id);return}
  if(action==="remix"){openRemix({id,page:b.dataset.rpage||"",name:b.dataset.name||""});return}
  if(action==="remixcopy"){copyRemix(b);return}
- if(action==="save"){const a=findAd(id);if(a){const was=state.saved.has(id);if(was)state.saved.delete(id);else state.saved.set(id,a);save();renderCards();toast(was?"Removed from saved ideas":"Saved to your ideas ♥");if(!was)document.querySelectorAll('[data-action="save"][data-id="'+id+'"]').forEach(el=>{el.classList.add("pop");setTimeout(()=>el.classList.remove("pop"),500)});}}
+ if(action==="save"){const a=findAd(id);if(a&&window.adsnoopPrivate?.isEnabled()){void window.adsnoopPrivate.saveAd({...a,thumbnail:mediaCache.get(a.id)?.items?.[0]?.kind==="image"?mediaCache.get(a.id).items[0].url:mediaCache.get(a.id)?.items?.[0]?.poster}).catch(e=>toast(e.message));return;}if(a){const was=state.saved.has(id);if(was)state.saved.delete(id);else state.saved.set(id,a);save();renderCards();toast(was?"Removed from saved ideas":"Saved to your ideas ♥");if(!was)document.querySelectorAll('[data-action="save"][data-id="'+id+'"]').forEach(el=>{el.classList.add("pop");setTimeout(()=>el.classList.remove("pop"),500)});}}
  if(action==="follow")toggleFollow();
  if(action==="mybrand")toggleMine();
  if(action==="unpin")unpin(b.dataset.id);
@@ -2495,6 +2498,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")$("modalOverlay").cl
 document.addEventListener("keydown",e=>{if(e.key!=="ArrowDown"&&e.key!=="ArrowUp")return;const cur=e.target.closest&&e.target.closest(".mx-item");if(!cur)return;const all=[...document.querySelectorAll(".mx-item")],i=all.indexOf(cur),n=all[i+(e.key==="ArrowDown"?1:-1)];if(n){e.preventDefault();n.focus()}});
 $("compareOpen").onclick=compareView;
 $("compareClear").onclick=()=>{state.compare.clear();renderCards()};
+window.addEventListener("adsnoop:workspace-updated",e=>{if(!window.adsnoopPrivate?.isEnabled())return;state.saved=new Map((e.detail.ads||[]).map(item=>[item.data.id,item.data]));renderCards();});
 document.addEventListener("click",trkClick);document.addEventListener("input",trkInput);initAuth();
 function updateWorkspaceLinks(){
  const brand=selectedBrand();

@@ -8,7 +8,7 @@ const SECRET=()=>process.env.CLERK_SECRET_KEY?.trim()||'';
 export const PUBLISHABLE=()=>process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim()||'';
 export const clerkEnabled=()=>/^pk_(test|live)_/.test(PUBLISHABLE())&&/^sk_(test|live)_/.test(SECRET());
 // Pages allowed to use a session token (protects against cross-site requests).
-const ORIGINS=new Set(['https://adsnoop.co.uk','https://www.adsnoop.co.uk','https://preview.adsnoop.co.uk','https://ad-library-scraper-94t0.onrender.com','http://localhost:3000']);
+const ORIGINS=new Set(['https://adsnoop.co.uk','https://www.adsnoop.co.uk','https://preview.adsnoop.co.uk','https://adsnoop-web.onrender.com','https://adsnoop-preview-new.onrender.com','http://localhost:3000']);
 
 let jwks:{at:number;keys:(JsonWebKey&{kid?:string})[]}|null=null;
 async function keys(force=false){
@@ -20,6 +20,7 @@ async function keys(force=false){
 const b64=(s:string)=>Buffer.from(s.replace(/-/g,'+').replace(/_/g,'/'),'base64');
 export async function sessionUser(req:Request):Promise<string|null>{
  if(!clerkEnabled())return null;
+ if((req.headers.get('authorization')||'').length>16384)return null;
  const m=(req.headers.get('authorization')||'').match(/^Bearer ([\w-]+)\.([\w-]+)\.([\w-]+)$/);if(!m)return null;
  let head:any,claims:any;try{head=JSON.parse(b64(m[1]).toString('utf8'));claims=JSON.parse(b64(m[2]).toString('utf8'));}catch{return null;}
  if(head.alg!=='RS256'||typeof head.kid!=='string')return null;
@@ -29,9 +30,12 @@ export async function sessionUser(req:Request):Promise<string|null>{
  let ok=false;try{ok=verify('RSA-SHA256',Buffer.from(m[1]+'.'+m[2]),createPublicKey({key:jwk,format:'jwk'}),b64(m[3]));}catch{return null;}
  if(!ok)return null;
  const now=Math.floor(Date.now()/1000);
- if(typeof claims.exp!=='number'||claims.exp<now-5)return null;
+ let issuer='';try{issuer='https://'+Buffer.from(PUBLISHABLE().split('_')[2]||'','base64').toString('utf8').replace(/\$$/,'');}catch{return null;}
+ if(claims.iss!==issuer)return null;
+ if(typeof claims.exp!=='number'||!Number.isFinite(claims.exp)||claims.exp<=now)return null;
+ if(typeof claims.iat!=='number'||!Number.isFinite(claims.iat)||claims.iat>now+5)return null;
  if(typeof claims.nbf==='number'&&claims.nbf>now+5)return null;
- if(claims.azp&&!ORIGINS.has(String(claims.azp)))return null;
+ if(typeof claims.azp!=='string'||!ORIGINS.has(claims.azp))return null;
  return typeof claims.sub==='string'&&/^user_[A-Za-z0-9]+$/.test(claims.sub)?claims.sub:null;
 }
 // Small per-user data lives on the Clerk user (private metadata, max 8 KB).

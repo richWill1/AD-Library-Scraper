@@ -3,7 +3,7 @@ import {brandSummary,summaryEnabled,type SummaryAd} from '@/lib/brand-summary';
 export const runtime='nodejs';
 // Reads the brand's ads itself (never ad text sent by the browser), so the
 // summary can't be steered or used to run arbitrary prompts.
-const ORIGIN=process.env.ADS_ORIGIN||'https://ad-library-scraper-94t0.onrender.com';
+const ORIGIN=process.env.ADS_ORIGIN||'https://adsnoop-web.onrender.com';
 const buckets=new Map<string,{at:number;count:number}>();
 
 async function loadAds(page:string):Promise<SummaryAd[]>{

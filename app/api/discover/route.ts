@@ -9,8 +9,8 @@ export const runtime = 'nodejs';
 // hundred ads instead of the first page, so big brands are not crowded out.
 // Every Page seen is added to the shared advertiser directory, so name searches
 // for those brands improve too. Results are shared and cached.
-const ORIGIN = process.env.ADS_ORIGIN || 'https://ad-library-scraper-94t0.onrender.com';
-const MAIN_SERVICE = 'srv-db3ufoad0e5s73f5dudg';
+const ORIGIN = process.env.ADS_ORIGIN || 'https://adsnoop-web.onrender.com';
+const MAIN_SERVICE = 'srv-dc8rlcjrjlhs73fc6fpg';
 const TTL = 6 * 3600 * 1000, PAGES = 15, LIMIT = 100;
 type Advertiser = {id: string; name: string; ads: number; reach: number; latest: string};
 type Row = {id: string; page_id: string; page_name: string; reach: number; start: string; text: string};

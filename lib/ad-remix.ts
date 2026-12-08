@@ -13,7 +13,7 @@ export type AdRemix={imagePrompt:string;copy:{headline:string;primaryText:string
 const MODEL='claude-haiku-5-5';
 const TTL=30*24*3600e3;
 const DAILY_LIMIT=Number(process.env.REMIX_DAILY_LIMIT||300);
-const IS_MAIN=process.env.RENDER_SERVICE_ID==='srv-db3ufoad0e5s73f5dudg';
+const IS_MAIN=process.env.RENDER_SERVICE_ID==='srv-dc8rlcjrjlhs73fc6fpg';
 const memory=new Map<string,AdRemix>();
 const inflight=new Map<string,Promise<AdRemix|null>>();
 let day='',made=0;

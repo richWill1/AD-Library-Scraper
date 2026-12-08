@@ -11,7 +11,7 @@ export type BrandSummary={headline:string;points:{label:string;text:string;adIds
 const MODEL='claude-haiku-5-5';
 const DAY=24*60*60*1000;
 const DAILY_LIMIT=Number(process.env.SUMMARY_DAILY_LIMIT||400);
-const IS_MAIN=process.env.RENDER_SERVICE_ID==='srv-db3ufoad0e5s73f5dudg';
+const IS_MAIN=process.env.RENDER_SERVICE_ID==='srv-dc8rlcjrjlhs73fc6fpg';
 const memory=new Map<string,BrandSummary>();
 const inflight=new Map<string,Promise<BrandSummary|null>>();
 let day='',made=0;
