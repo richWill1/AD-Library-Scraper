@@ -21,7 +21,7 @@ function routeTo(path, replace=false){
  const next=workspaces.read(path);
  if(next.id&&next.area==="paid-media"&&state.coverage!=="GB")path+="?coverage="+state.coverage;
  if(location.pathname+location.search!==path)history[replace?"replaceState":"pushState"](null,"",path);
- workspaces.refreshNav();
+ workspaces.refreshNav();window.dispatchEvent(new Event("adsnoop:route-changed"));
 }
 window.adsnoopResearchContext=()=>({query:state.query||state.brand,name:state.brand,pageId:state.page,coverage:state.coverage,area:area()==="organic-social"?"organic-social":"paid-media",section:state.view==="insights"?"messaging":state.view==="history"?"history":"ads"});
 function saveBrand(){
