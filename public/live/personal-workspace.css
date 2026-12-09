@@ -8,3 +8,8 @@ body[data-private-workspace]{margin:0;background:#fbfcff;color:var(--pw-navy);fo
 
 @media(min-width:901px){.pw-shell .topnav .as-logo,.pw-shell .topnav .as-nav-divider{display:none}}
 .pw-project-mark img{width:100%;height:100%;object-fit:contain;border-radius:8px}
+
+/* Signed-out workspace entry uses branding without the private sidebar. */
+.pw-public-brand img{display:block;width:138px;height:auto}.pw-shell .pw-public-brand{display:none}
+body:not(.pw-shell) #pw-notice{left:22px}
+@media(max-width:900px){body:not(.pw-shell) .pw-top{padding-left:20px}body:not(.pw-shell) .pw-top>span{display:none}body:not(.pw-shell) #pw-notice{left:16px}}

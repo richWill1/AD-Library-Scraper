@@ -15,6 +15,13 @@ function emitSaved(){window.dispatchEvent(new CustomEvent('adsnoop:workspace-upd
 function selectProject(id){projectId=snapshot?.projects.some(p=>p.id===id)?id:snapshot?.projects[0]?.id||'';rememberProject();sidebar();context();emitSaved();if(standalone)render();}
 function readView(){const params=new URLSearchParams(location.search);view=['overview','projects','saved','collections','competitors','history','briefs','settings'].includes(params.get('view'))?params.get('view'):'overview';}
 function sidebar(){
+ // The sidebar belongs to the authenticated Radar/workspace experience.
+ // Public research keeps its original header, including for signed-in users.
+ const privateArea=standalone||/^\/(?:my-competitors|tracker)(?:\/|$)/.test(location.pathname);
+ if(!enabled||!identity||!privateArea){
+  $('pw-sidebar')?.remove();document.querySelectorAll('.pw-mobile-toggle,.pw-shade').forEach(el=>el.remove());
+  document.body.classList.remove('pw-shell','pw-narrow','pw-sidebar-open');return;
+ }
  let side=$('pw-sidebar');if(!side){side=document.createElement('aside');side.id='pw-sidebar';side.className='pw-sidebar';document.body.prepend(side);document.body.classList.add('pw-shell');
   const mobile=document.createElement('button');mobile.className='pw-mobile-toggle';mobile.dataset.pw='menu';mobile.setAttribute('aria-label','Open navigation');mobile.setAttribute('aria-controls','pw-sidebar');mobile.setAttribute('aria-expanded','false');mobile.textContent='☰';document.body.append(mobile);
   const shade=document.createElement('button');shade.className='pw-shade';shade.dataset.pw='menu';shade.setAttribute('aria-label','Close navigation');document.body.append(shade);
