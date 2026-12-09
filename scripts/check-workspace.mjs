@@ -24,6 +24,20 @@ try{
  for(const claims of [{iss:'https://other.clerk.accounts.dev'},{azp:'https://evil.example'},{azp:null},{exp:0},{iat:Math.floor(Date.now()/1000)+100}])assert.equal((await get(jwt('user_Alice',claims))).status,401);
  const alice=jwt(),bob=jwt('user_Bob');let a=await get(alice),b=await get(bob);assert.equal(a.status,200);assert.notEqual(a.data.workspace.id,b.data.workspace.id);assert.match(a.headers.get('cache-control'),/no-store/);assert.equal(a.headers.get('vary'),'Authorization');
  assert.equal((await get(alice)).data.workspace.id,a.data.workspace.id);
+ // Reproduce Render's HTTPS termination: the internal URL can be HTTP while
+ // Origin remains the browser's public HTTPS origin.
+ for(const headers of [
+  {origin:'https://adsnoop.co.uk',host:'adsnoop.co.uk'},
+  {origin:'https://adsnoop.co.uk',host:'localhost:10000','x-forwarded-host':'adsnoop.co.uk'},
+  {origin:'https://adsnoop.co.uk',host:'adsnoop-web.onrender.com','x-forwarded-host':'adsnoop.co.uk'}
+ ]){
+  const r=await route.POST(new Request('http://localhost:10000/api/workspace',{method:'POST',headers:{...headers,Authorization:'Bearer '+alice,'Content-Type':'application/json'},body:JSON.stringify({action:'project.create',data:{name:'Proxy verification'}})}));
+  assert.equal(r.status,200,await r.clone().text());const d=await r.json();await send(alice,{action:'project.delete',id:d.result.id,revision:1});
+ }
+ for(const origin of ['https://evil.example','https://preview.adsnoop.co.uk','null','not-an-origin','https://adsnoop.co.uk:444']){
+  const r=await route.POST(new Request('http://localhost:10000/api/workspace',{method:'POST',headers:{origin,host:'adsnoop.co.uk','x-forwarded-host':'adsnoop.co.uk',Authorization:'Bearer '+alice,'Content-Type':'application/json'},body:JSON.stringify({action:'project.create',data:{name:'Rejected origin'}})}));assert.equal(r.status,403);
+ }
+
  a=await send(alice,{action:'project.create',data:{name:'Alice brand',website:'https://brand.example?secret=not-saved',audience:'UK homeowners',positioning:'Helpful design'}});const p=a.result.id;assert.equal(a.projects[0].data.website,'https://brand.example/');
  b=await send(bob,{action:'project.create',data:{name:'Bob brand'}});const bp=b.result.id;
  await send(bob,{action:'project.update',id:p,revision:1,data:{name:'Stolen'}},404);

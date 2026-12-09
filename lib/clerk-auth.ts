@@ -10,6 +10,17 @@ export const clerkEnabled=()=>/^pk_(test|live)_/.test(PUBLISHABLE())&&/^sk_(test
 // Pages allowed to use a session token (protects against cross-site requests).
 const ORIGINS=new Set(['https://adsnoop.co.uk','https://www.adsnoop.co.uk','https://preview.adsnoop.co.uk','https://adsnoop-web.onrender.com','https://adsnoop-preview-new.onrender.com','http://localhost:3000']);
 
+// Render terminates HTTPS before forwarding HTTP to Next. Compare the trusted
+// browser origin to the public request host, not the internal request scheme.
+export function sameSiteRequest(req:Request){
+ const origin=req.headers.get('origin');if(!origin)return true;
+ if(!ORIGINS.has(origin))return false;
+ try{
+  const publicHost=(req.headers.get('x-forwarded-host')||req.headers.get('host')||new URL(req.url).host).split(',')[0].trim().toLowerCase();
+  return new URL(origin).host===publicHost;
+ }catch{return false;}
+}
+
 let jwks:{at:number;keys:(JsonWebKey&{kid?:string})[]}|null=null;
 async function keys(force=false){
  if(!force&&jwks&&Date.now()-jwks.at<3600e3)return jwks.keys;

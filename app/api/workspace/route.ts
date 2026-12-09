@@ -1,5 +1,5 @@
 import {NextResponse} from 'next/server';
-import {sessionUser,clerkEnabled} from '@/lib/clerk-auth';
+import {sessionUser,clerkEnabled,sameSiteRequest} from '@/lib/clerk-auth';
 import {WorkspaceError} from '@/lib/workspace-model';
 import {workspaceReady,withWorkspace,workspaceSnapshot,workspaceCommand} from '@/lib/workspace-store';
 export const runtime='nodejs';
@@ -21,4 +21,4 @@ async function body(req:Request){
 }
 function failure(e:unknown){return e instanceof WorkspaceError?NextResponse.json({error:e.message,code:e.code},{status:e.status,headers}):NextResponse.json({error:'Your workspace could not be reached. Please retry. No changes were confirmed.',code:'STORAGE_UNAVAILABLE'},{status:503,headers});}
 export async function GET(req:Request){try{const user=await access(req);return NextResponse.json(await withWorkspace(user,workspaceSnapshot),{headers});}catch(e){return failure(e);}}
-export async function POST(req:Request){try{if(req.headers.get('origin')&&req.headers.get('origin')!==new URL(req.url).origin)throw new WorkspaceError(403,'Cross-origin changes are not allowed.');const user=await access(req),command=await body(req);return NextResponse.json(await withWorkspace(user,async(c,w)=>({result:await workspaceCommand(c,w,command),...await workspaceSnapshot(c,w)})),{headers});}catch(e){return failure(e);}}
+export async function POST(req:Request){try{if(!sameSiteRequest(req))throw new WorkspaceError(403,'Cross-origin changes are not allowed.');const user=await access(req),command=await body(req);return NextResponse.json(await withWorkspace(user,async(c,w)=>({result:await workspaceCommand(c,w,command),...await workspaceSnapshot(c,w)})),{headers});}catch(e){return failure(e);}}
