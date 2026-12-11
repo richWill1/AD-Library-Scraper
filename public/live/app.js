@@ -1124,7 +1124,7 @@ function renderAccountUI(){
  const el=$("acct");if(!el)return;
  if(!auth.enabled){el.hidden=true;el.innerHTML="";return}
  el.hidden=false;
- if(auth.signedIn){if(!el.dataset.mounted){el.innerHTML='<a class="acct-in acct-portal" href="/portal" aria-label="Business portal">Portal</a><div id="acctBtn"></div>';try{auth.clerk.mountUserButton($("acctBtn"))}catch{}el.dataset.mounted="1"}}
+ if(auth.signedIn){if(!el.dataset.mounted){el.innerHTML='<div id="acctBtn"></div>';try{auth.clerk.mountUserButton($("acctBtn"))}catch{}el.dataset.mounted="1"}}
  else{delete el.dataset.mounted;el.innerHTML='<button type="button" class="acct-in" data-acct="signin">Sign in</button>'}
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-acct]");if(!b||!auth.clerk)return;if(b.closest("#modalOverlay"))$("modalOverlay").classList.remove("open");if(b.dataset.acct==="signin")auth.clerk.openSignIn({});if(b.dataset.acct==="signup")auth.clerk.openSignUp({})});

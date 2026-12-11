@@ -20,7 +20,7 @@
     root.className = "wp-publishing";
     root.innerHTML = `
       <div class="pw-heading-row">
-        <div><p class="pw-eyebrow">Personal workspace</p><h1>Business Portal</h1>
+        <div><h1>Business Portal</h1>
           <p class="pw-intro">Write and publish organic posts to your Facebook Page or linked professional Instagram profile.</p></div>
         <button type="button" class="pw-button secondary" data-pub="refresh">Refresh profiles</button>
       </div>

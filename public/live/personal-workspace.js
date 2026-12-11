@@ -20,7 +20,7 @@ function sidebar(){
  // The sidebar belongs to the authenticated Radar/workspace experience.
  // Public research keeps its original header, including for signed-in users.
  const privateArea=standalone||/^\/(?:my-competitors|tracker)(?:\/|$)/.test(location.pathname);
- if(!workspaceAvailable||!identity||!privateArea){
+ if(portal||!workspaceAvailable||!identity||!privateArea){
   $('pw-sidebar')?.remove();document.querySelectorAll('.pw-mobile-toggle,.pw-shade').forEach(el=>el.remove());
   document.body.classList.remove('pw-shell','pw-narrow','pw-sidebar-open');return;
  }
@@ -86,7 +86,7 @@ function localAds(){const rows=new Map();for(const key of ['adsnoop-live-preview
 function render(){
  if(!standalone)return;const main=$('pw-main');if(loading&&!snapshot){main.innerHTML='<p role="status" class="pw-body-status">Loading your private projects and saved ideas…</p>';return;}
  if(!enabled){main.innerHTML=empty('Your workspace is getting ready','Secure personal storage is being prepared. You can keep researching public advertisements.');return;}
- if(view==='publishing'&&!identity){main.innerHTML=`<p class="pw-eyebrow">AdSnoop Business Portal</p><h1>Publish from your private workspace.</h1><p class="pw-intro">Sign in to AdSnoop, then connect your Facebook Pages and linked Instagram profiles through Meta.</p><div class="pw-actions">${button('Sign in to AdSnoop','signin','','')}${button('Create an account','signup')}</div>`;return;}
+ if(view==='publishing'&&!identity){main.innerHTML=`<p class="pw-eyebrow">AdSnoop Business Portal</p><h1>Connect your Meta business profiles.</h1><p class="pw-intro">Sign in to AdSnoop, then connect your Facebook Pages and linked Instagram profiles through Meta.</p><div class="pw-actions">${button('Sign in to AdSnoop','signin','','')}${button('Create an account','signup')}</div>`;return;}
  if(!identity){main.innerHTML=`<p class="pw-eyebrow">Your free AdSnoop workspace</p><h1>Keep the ideas.<br>Make something great.</h1><p class="pw-intro">Great ads deserve a second look. Create your free AdSnoop workspace to save inspiration, organise competitors and pick up your research where you left off.</p><div class="pw-actions">${button('Create your free workspace','signup','','')}${button('Sign in','signin')}${link('Explore public ads','/paid-media')}</div>`;return;}
  if(view==='publishing'){window.adsnoopPublishing?.mount(main,auth,identity);return;}
  if(!snapshot){main.innerHTML=empty('Your workspace couldn’t be loaded','Retry to reconnect to your private workspace.','refresh','Try again');return;}
