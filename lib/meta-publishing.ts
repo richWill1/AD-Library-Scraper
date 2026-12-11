@@ -7,7 +7,7 @@ import { workspaceReady } from "@/lib/workspace-store";
 
 const callbackPath = "/api/publishing/callback";
 export const publishingCookie = "adsnoop-publishing-login";
-export const publishingView = "/workspace?view=publishing";
+export const publishingView = "/portal";
 
 export const publishingConfig = () => {
   const config = organicConfig();

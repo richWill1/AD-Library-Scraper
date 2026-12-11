@@ -84,7 +84,7 @@ try {
   }), { headers: { cookie } });
   const state = authorize.searchParams.get("state");
   assert.match((await callback.GET(callbackRequest("forged"))).headers.get("location"), /meta=failed/);
-  assert.match((await callback.GET(callbackRequest(state))).headers.get("location"), /meta=connected/);
+  assert.equal((await callback.GET(callbackRequest(state))).headers.get("location"), origin + "/portal?meta=connected");
   assert.match((await callback.GET(callbackRequest(state))).headers.get("location"), /meta=failed/);
   const { rows } = await db.query("SELECT credential FROM adsnoop_publishing_connections");
   assert.ok(!rows[0].credential.includes("long-lived-secret"));

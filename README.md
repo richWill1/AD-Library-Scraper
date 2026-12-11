@@ -20,7 +20,7 @@ Cards show platforms, UK reach when available, start date, elapsed days, target 
 
 ## Publish from your private workspace
 
-Signed-in workspace members can open **Publish**, connect their Meta business profiles, and post to one selected destination after reviewing the content. Facebook supports text, a link or a hosted photo. A linked professional Instagram profile supports a single public JPEG URL and caption. Publishing history is scoped to the signed-in account.
+Open the **Business Portal** at `/portal`, sign in to AdSnoop, then connect your Meta business profiles. After connecting, the portal lists eligible profiles and lets you post to one selected destination after reviewing the content. Facebook supports text, a link or a hosted photo. A linked professional Instagram profile supports a single public JPEG URL and caption. Publishing history is scoped to the signed-in account.
 
 On the service used for testing, use the existing Clerk, workspace and encrypted Meta storage configuration. Set `META_PUBLISHING_ENABLED=true` and `META_PUBLISHING_CONFIG_ID` to the ID of a Facebook Login for Business **User access token** configuration. Select the Facebook Pages and Instagram assets, and grant `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `instagram_basic` and `instagram_content_publish`. Meta may require additional permissions for certain Instagram Page roles managed through a business portfolio. Register the exact `META_SITE_URL` plus `/api/publishing/callback` as a valid OAuth redirect. Use an app-role account and test destination for the first live check. Obtain the relevant Meta App Review and access levels before offering publishing to external users.
 

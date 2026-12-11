@@ -50,3 +50,21 @@ body:not(.pw-shell) #pw-notice{left:22px}
 .wp-publishing-dialog h2 { margin-top: 0; }
 .wp-publishing-preview { white-space: pre-wrap; overflow-wrap: anywhere; }
 .wp-publishing-media { overflow-wrap: anywhere; }
+
+.wp-publishing-profiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 10px;
+  padding: 0;
+  margin: 18px 0 0;
+  list-style: none;
+}
+.wp-publishing-profiles li {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--pw-line);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.wp-publishing-profiles small { color: var(--pw-muted); }
