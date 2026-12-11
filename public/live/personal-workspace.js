@@ -2,6 +2,8 @@
 'use strict';
 const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const standalone=document.body.hasAttribute('data-private-workspace');
+const portal=standalone&&/^\/portal\/?$/.test(location.pathname);
+let workspaceAvailable=false, portalAuthReady=false;
 let enabled=false,identity='',auth=null,snapshot=null,loading=false,busy=false,epoch=0,view='overview',query='',collectionFilter='',noticeTimer=0,pendingAd=null,pendingCompetitor=null;
 const activeKey=()=>`adsnoop-active-project-${identity}`;
 let projectId='';
@@ -13,12 +15,12 @@ function notify(message){let el=$('pw-notice');if(!el){el=document.createElement
 function rememberProject(){try{sessionStorage.setItem(activeKey(),projectId);}catch{}}
 function emitSaved(){window.dispatchEvent(new CustomEvent('adsnoop:workspace-updated',{detail:{ads:entries('ad')}}));}
 function selectProject(id){projectId=snapshot?.projects.some(p=>p.id===id)?id:snapshot?.projects[0]?.id||'';rememberProject();sidebar();context();emitSaved();if(standalone)render();}
-function readView(){if(/^\/portal\/?$/.test(location.pathname)){view='publishing';document.title='Business Portal | AdSnoop';return;}const params=new URLSearchParams(location.search);view=['overview','projects','saved','collections','competitors','history','briefs','publishing','settings'].includes(params.get('view'))?params.get('view'):'overview';}
+function readView(){if(portal){view='publishing';document.title='Business Portal | AdSnoop';return;}const params=new URLSearchParams(location.search);view=['overview','projects','saved','collections','competitors','history','briefs','publishing','settings'].includes(params.get('view'))?params.get('view'):'overview';}
 function sidebar(){
  // The sidebar belongs to the authenticated Radar/workspace experience.
  // Public research keeps its original header, including for signed-in users.
  const privateArea=standalone||/^\/(?:my-competitors|tracker)(?:\/|$)/.test(location.pathname);
- if(!enabled||!identity||!privateArea){
+ if(!workspaceAvailable||!identity||!privateArea){
   $('pw-sidebar')?.remove();document.querySelectorAll('.pw-mobile-toggle,.pw-shade').forEach(el=>el.remove());
   document.body.classList.remove('pw-shell','pw-narrow','pw-sidebar-open');return;
  }
@@ -47,11 +49,12 @@ async function mutate(command){
  try{const data=await request(command);if(version!==epoch)throw Error('Your signed-in account changed. Reopen the workspace.');snapshot=data;projectId=snapshot.projects.some(p=>p.id===projectId)?projectId:snapshot.projects[0]?.id||'';rememberProject();sidebar();context();if(standalone)render();window.dispatchEvent(new CustomEvent('adsnoop:workspace-updated',{detail:{ads:entries('ad')}}));return data.result;}catch(e){if(e.code==='CONFLICT')await refresh();throw e;}finally{busy=false;}
 }
 async function setAuth(value){
- auth=value;if(!enabled)return;const user=value?.userId||'';if(user===identity&&(snapshot||loading))return;
+ auth=value;if(!enabled)return;const user=value?.userId||'';if(user===identity&&(snapshot||loading||portalAuthReady))return;
+ if(portal)portalAuthReady=true;
  epoch++;identity=user;snapshot=null;loading=false;projectId='';collectionFilter='';query='';pendingAd=null;pendingCompetitor=null;emitSaved();$('pw-dialog')?.close();
  if(standalone){$('pw-main').innerHTML='<p role="status">Opening your private workspace…</p>';const el=$('pw-account');el.replaceChildren();if(user){const mount=document.createElement('div');el.append(mount);window.Clerk?.mountUserButton(mount);}else el.innerHTML=button('Sign in','signin');}
  try{projectId=sessionStorage.getItem(activeKey())||'';}catch{}
- sidebar();context();if(user){await refresh();try{const pending=JSON.parse(sessionStorage.getItem('adsnoop-pending-ad')||'null');if(pending&&/^\d{1,30}$/.test(pending.id))await saveAd(pending);const comp=JSON.parse(sessionStorage.getItem('adsnoop-pending-competitor')||'null');if(comp&&/^\d{1,30}$/.test(comp.id))await saveCompetitor(comp);}catch{}}else if(standalone)render();
+ sidebar();context();if(portal){render();return;}if(user){await refresh();try{const pending=JSON.parse(sessionStorage.getItem('adsnoop-pending-ad')||'null');if(pending&&/^\d{1,30}$/.test(pending.id))await saveAd(pending);const comp=JSON.parse(sessionStorage.getItem('adsnoop-pending-competitor')||'null');if(comp&&/^\d{1,30}$/.test(comp.id))await saveCompetitor(comp);}catch{}}else if(standalone)render();
 }
 function authGate(){if(identity)return false;auth?.signup?.();notify('Create a free workspace to save inspiration, organise competitors and resume your research.');return true;}
 function field(key,label,value='',type='text',max=200){return `<label for="pw-field-${key}">${esc(label)}</label>${type==='textarea'?`<textarea id="pw-field-${key}" name="${key}" maxlength="${max}">${esc(value)}</textarea>`:`<input id="pw-field-${key}" name="${key}" type="${type}" value="${esc(value)}" maxlength="${max}" ${key==='name'?'required':''}>`}`;}
@@ -132,7 +135,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Tab'&&document.body.classLis
 addEventListener('adsnoop:route-changed',sidebar);addEventListener('popstate',sidebar);
 addEventListener('focus',()=>{if(identity&&snapshot&&!busy&&!$('pw-dialog')?.open)void refresh();});
 async function start(){
- readView();sidebar();let cfg;try{cfg=await fetch('/api/auth/config',{cache:'no-store'}).then(r=>r.json());enabled=cfg.workspaceEnabled===true;}catch{}sidebar();context();
+ readView();sidebar();let cfg;try{cfg=await fetch('/api/auth/config',{cache:'no-store'}).then(r=>r.json());workspaceAvailable=cfg.workspaceEnabled===true;enabled=workspaceAvailable||(portal&&cfg.enabled===true);}catch{}sidebar();context();
  if(!standalone){if(enabled&&auth)await setAuth(auth);return;}if(!enabled){render();return;}
  try{if(!cfg.enabled)throw Error();const load=(src,attrs={})=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.crossOrigin='anonymous';for(const [k,v]of Object.entries(attrs))s.setAttribute(k,v);s.onload=resolve;s.onerror=reject;document.head.append(s);});
   if(!window.Clerk){await load(`https://${cfg.frontendApi}/npm/@clerk/ui@1/dist/ui.browser.js`);await load(`https://${cfg.frontendApi}/npm/@clerk/clerk-js@6/dist/clerk.browser.js`,{'data-clerk-publishable-key':cfg.publishableKey});await window.Clerk.load({ui:{ClerkUI:window.__internal_ClerkUICtor}});}

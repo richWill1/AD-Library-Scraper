@@ -3,7 +3,6 @@ import { isIP } from "node:net";
 import { graph, idPattern, organicConfig, OrganicError, version } from "@/lib/organic";
 import { metaFetch } from "@/lib/meta-api";
 import { database, seal, unseal } from "@/lib/meta-token-store";
-import { workspaceReady } from "@/lib/workspace-store";
 
 const callbackPath = "/api/publishing/callback";
 export const publishingCookie = "adsnoop-publishing-login";
@@ -14,7 +13,7 @@ export const publishingConfig = () => {
   const configId = process.env.META_PUBLISHING_CONFIG_ID?.trim() || "";
   return {
     ...config, configId, callback: config.origin + callbackPath,
-    ready: config.ready && workspaceReady() && idPattern.test(configId) &&
+    ready: config.ready && idPattern.test(configId) &&
       process.env.META_PUBLISHING_ENABLED === "true",
   };
 };
