@@ -18,11 +18,9 @@ The advertiser workspace supports top UK reach, available impression-range lower
 
 Cards show platforms, UK reach when available, start date, elapsed days, target locations, ages and an explicitly editorial funnel estimate. Reach can be unavailable and must not be summed as unique people across ads. The API supplies an official snapshot link rather than a direct playable file. Our server uses the private token with that official snapshot and the owned Render browser collector returns validated image/video CDN URLs. Media formats come from Meta format filters and observed previews; unmatched ads remain unclassified. Sample images are labelled website references, not ad thumbnails. Sample running times are frozen at 8 October 2026. Saved IDs and following persist on this browser only.
 
-## Google Ads pilot
+## Google Ads Transparency Center
 
-The Google Ads tab at `/google-ads` searches UK records through SerpApi on demand. It supports advertiser or domain queries, Search/Shopping/YouTube and format filters, and creative cards linking to Google Ads Transparency Center. The dates indicate when an ad was shown. Results are limited to loaded pages.
-
-To enable API searches on the pilot service, set the server-only `SERPAPI_API_KEY` and `GOOGLE_ADS_PILOT_USERS` (comma-separated Clerk user IDs). Only those signed-in accounts can request API results. Other visitors can open the UK Transparency Center from the tab. Start with the provider’s free plan and keep auto-upgrades disabled. The app adds a 12-request UTC daily cap per server process. Restarts reset this local counter, so the provider quota remains the account-wide limit.
+The Google Ads tab at `/google-ads` opens Google's own UK Transparency Center. A website search opens Google's results for that domain. Advertiser tabs carry the linked website into the Google tab when available. Google documents direct API access for ads served in the EEA. Its public UK search is available through the Transparency Center website.
 
 ## Health
 

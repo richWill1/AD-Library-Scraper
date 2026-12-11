@@ -1081,7 +1081,6 @@ async function onAuthChange(user){
  if(TRACKER&&SHOW_RAW_PANELS){window.mountOrganicContent?.(id,authToken);window.mountBrandCompare?.(id,authToken);}
  if(id===auth.userId)return;
  const wasIn=auth.signedIn;auth.userId=id;auth.signedIn=!!id;account.user=id?{id,email:user.primaryEmailAddress?.emailAddress||""}:null;
- window.adsnoopGoogleAds?.account(auth.checking,auth.enabled,id,authToken);
  if(id){await pullAccount();applyIntent()}
  else if(wasIn){prefStore.write(TRACK_KEY,null);cmp.data.clear()} // signed out: don't leave brands on a shared device
  renderAccountUI();renderPinbar();if(TRACKER||state.view==="discover"||state.view==="organic")renderCards();
@@ -1123,7 +1122,6 @@ function applyIntent(){
  else{const b=activeBrand();const r=setCompetitor(b?b.id:"",{id:it.id,name:it.name},true);if(r==="ok")toast("Added "+it.name+(b?" to "+b.name+"’s competitors":"")+".")}
 }
 function renderAccountUI(){
- window.adsnoopGoogleAds?.account(auth.checking,auth.enabled,auth.userId,authToken);
  const el=$("acct");if(!el)return;
  if(!auth.enabled){el.hidden=true;el.innerHTML="";return}
  el.hidden=false;

@@ -9,7 +9,7 @@ const pages = {
   },
   'google-ads': {
     title: 'Google Ads',
-    description: 'Research UK Google ads by advertiser, website, platform and format.',
+    description: "Research UK ads through Google's Ads Transparency Center.",
     heading: 'Google Ads',
   },
   'organic-social': {
