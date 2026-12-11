@@ -60,7 +60,7 @@ export async function destinations(token: string) {
 }
 
 let schema: Promise<unknown> | undefined;
-async function storage() {
+export async function publishingStorage() {
   const db = database();
   schema ??= db.query(`
     CREATE TABLE IF NOT EXISTS adsnoop_publishing_connections (
@@ -74,13 +74,24 @@ async function storage() {
       PRIMARY KEY(user_id, request_id)
     );
     CREATE INDEX IF NOT EXISTS adsnoop_publishing_recent ON adsnoop_publishing_posts(user_id,created_at DESC);
+    ALTER TABLE adsnoop_publishing_posts ADD COLUMN IF NOT EXISTS published_at timestamptz;
+    CREATE TABLE IF NOT EXISTS adsnoop_publishing_schedule (
+      user_id text NOT NULL, request_id uuid NOT NULL, destination_name text NOT NULL,
+      post jsonb NOT NULL, publish_at timestamptz NOT NULL,
+      status text NOT NULL CHECK(status IN ('scheduled','processing','published','cancelled','failed','unknown')),
+      claimed_at timestamptz, remote_id text, error text,
+      PRIMARY KEY(user_id,request_id)
+    );
+    ALTER TABLE adsnoop_publishing_schedule ADD COLUMN IF NOT EXISTS claim_id uuid;
+    CREATE INDEX IF NOT EXISTS adsnoop_publishing_due ON adsnoop_publishing_schedule(publish_at)
+      WHERE status IN ('scheduled','processing');
   `);
   try { await schema; } catch (error) { schema = undefined; throw error; }
   return db;
 }
 
 export async function savePublishingConnection(user: string, token: string, startedAt: number) {
-  const db = await storage();
+  const db = await publishingStorage();
   const result = await db.query(`
     INSERT INTO adsnoop_publishing_connections(user_id,credential,connected_at) VALUES($1,$2,$3)
     ON CONFLICT(user_id) DO UPDATE SET credential=EXCLUDED.credential, connected_at=EXCLUDED.connected_at
@@ -90,22 +101,26 @@ export async function savePublishingConnection(user: string, token: string, star
 }
 
 export async function publishingConnection(user: string) {
-  const db = await storage();
+  const db = await publishingStorage();
   const { rows } = await db.query("SELECT credential FROM adsnoop_publishing_connections WHERE user_id=$1", [user]);
   return rows[0]?.credential ? unseal<string>(rows[0].credential, "publishing:" + user) : null;
 }
 
 export async function disconnectPublishing(user: string) {
-  const db = await storage();
+  const db = await publishingStorage();
   // A tombstone invalidates consent flows that started before the disconnect.
   await db.query(`
-    INSERT INTO adsnoop_publishing_connections(user_id,credential,connected_at) VALUES($1,'',now())
-    ON CONFLICT(user_id) DO UPDATE SET credential='',connected_at=now()
+    WITH cleared AS (
+      INSERT INTO adsnoop_publishing_connections(user_id,credential,connected_at) VALUES($1,'',now())
+      ON CONFLICT(user_id) DO UPDATE SET credential='',connected_at=now() RETURNING user_id
+    )
+    UPDATE adsnoop_publishing_schedule SET status='cancelled'
+    WHERE user_id IN (SELECT user_id FROM cleared) AND status='scheduled'
   `, [user]);
 }
 
 export async function publishingHistory(user: string) {
-  const db = await storage();
+  const db = await publishingStorage();
   const { rows } = await db.query(
     "SELECT request_id,platform,destination_name,message,status,remote_id,created_at FROM adsnoop_publishing_posts WHERE user_id=$1 ORDER BY created_at DESC LIMIT 30",
     [user],
@@ -113,7 +128,7 @@ export async function publishingHistory(user: string) {
   return rows;
 }
 
-type Post = { requestId: string; platform: Destination["platform"]; destination: string; message: string; imageUrl: string; link: string };
+export type Post = { requestId: string; platform: Destination["platform"]; destination: string; message: string; imageUrl: string; link: string };
 
 function publicUrl(raw: unknown) {
   if (raw === "" || raw === undefined) return "";
@@ -185,7 +200,7 @@ async function sendPost(post: Post, destination: Destination) {
 const uncertain = () => new OrganicError("Publishing could not be confirmed. Check Meta before attempting another post.", 409);
 
 export async function publish(user: string, post: Post) {
-  const db = await storage();
+  const db = await publishingStorage();
   const fingerprint = createHash("sha256").update(JSON.stringify(post)).digest("hex");
   const existing = async () => {
     const { rows } = await db.query("SELECT fingerprint,status,remote_id FROM adsnoop_publishing_posts WHERE user_id=$1 AND request_id=$2", [user, post.requestId]);
@@ -218,7 +233,7 @@ export async function publish(user: string, post: Post) {
     if (await publishingConnection(user) !== token) throw new OrganicError("The Meta connection changed. Confirm the destination again.", 409);
     const id = await sendPost(post, match);
     try {
-      await db.query("UPDATE adsnoop_publishing_posts SET status='published',remote_id=$3 WHERE user_id=$1 AND request_id=$2", [user, post.requestId, id]);
+      await db.query("UPDATE adsnoop_publishing_posts SET status='published',remote_id=$3,published_at=now() WHERE user_id=$1 AND request_id=$2", [user, post.requestId, id]);
     } catch {
       throw new UnconfirmedPublish();
     }
