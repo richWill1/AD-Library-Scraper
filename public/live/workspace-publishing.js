@@ -22,13 +22,13 @@
       <div class="pw-heading-row">
         <div><h1>Business Portal</h1>
           <p class="pw-intro">Write and publish organic posts to your Facebook Page or linked professional Instagram profile.</p></div>
-        <button type="button" class="pw-button secondary" data-pub="refresh">Refresh profiles</button>
+        <button type="button" class="pw-button secondary" data-pub="refresh" hidden>Refresh profiles</button>
       </div>
       <section class="pw-empty" aria-labelledby="pub-connect-heading">
         <h2 id="pub-connect-heading">Meta Business Suite</h2>
-        <p data-pub="connection">Checking your connection…</p>
+        <p data-pub="connection" id="pub-connection-status" role="status">Checking your connection…</p>
         <div class="pw-actions">
-          <button type="button" class="pw-button" data-pub="connect" hidden>Connect Meta Business Suite</button>
+          <button type="button" class="pw-button" data-pub="connect" aria-describedby="pub-connection-status" disabled>Connect Meta Business Suite</button>
           <button type="button" class="pw-button secondary" data-pub="disconnect" hidden>Disconnect</button>
         </div>
         <ul class="wp-publishing-profiles" data-pub="profiles" aria-label="Connected business profiles" hidden></ul>
@@ -72,6 +72,7 @@
     const review = get("review");
     let channels = [];
     let busy = false;
+    let connectAllowed = false;
     let pending;
     let lastAttempt;
 
@@ -126,6 +127,7 @@
     async function load() {
       if (busy) return;
       busy = true;
+      connectAllowed = false;
       get("refresh").disabled = get("connect").disabled = get("disconnect").disabled = true;
       form.querySelector("button").disabled = true;
       try {
@@ -153,7 +155,9 @@
         get("connection").textContent = result.expired ? "Your connection expired. Reconnect Meta to publish."
           : result.connected ? (channels.length ? "Connected. You can publish to the profiles listed below."
             : "Connected. Meta returned no profiles with publishing access.") : "Continue to Meta to sign in and select the business profiles you want to connect.";
-        get("connect").hidden = false;
+        connectAllowed = true;
+        get("refresh").hidden = !result.connected;
+        get("refresh").textContent = "Refresh profiles";
         get("connect").textContent = result.connected || result.expired ? "Reconnect Meta Business Suite" : "Connect Meta Business Suite";
         get("disconnect").hidden = !result.connected && !result.expired;
         get("schedule-field").hidden = result.scheduling !== true;
@@ -162,12 +166,18 @@
         renderHistory(result.history);
       } catch (error) {
         if (!isCurrent()) return;
-        get("connection").textContent = error.message;
+        get("connection").textContent = error.status === 503
+          ? "Meta Business Login needs to be configured before you can connect."
+          : error.message;
+        connectAllowed = error.status !== 401 && error.status !== 503;
+        get("refresh").hidden = error.status === 503;
+        get("refresh").textContent = "Try again";
         dashboard.profiles([]);
-        get("connect").hidden = get("disconnect").hidden = get("profiles").hidden = true;
+        get("disconnect").hidden = get("profiles").hidden = true;
       } finally {
         busy = false;
-        get("refresh").disabled = get("connect").disabled = get("disconnect").disabled = false;
+        get("refresh").disabled = get("disconnect").disabled = false;
+        get("connect").disabled = !connectAllowed;
         form.querySelector("button").disabled = false;
       }
     }
@@ -181,7 +191,7 @@
     }
     get("refresh").onclick = () => { dashboard.profiles(channels, true); void load(); };
     get("connect").onclick = async () => {
-      if (busy) return;
+      if (busy || !connectAllowed) return;
       busy = true;
       try {
         const result = await request("POST", { action: "connect" });

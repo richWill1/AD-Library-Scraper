@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Business Portal | AdSnoop</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="/live/header.css">
+  <link rel="stylesheet" href="/live/personal-workspace.css?v=3">
+  <link rel="stylesheet" href="/live/business-portal.css?v=2">
+</head>
+<body data-private-workspace data-business-portal>
+  <a class="pw-skip" href="#pw-main">Skip to Business Portal</a>
+  <header class="topnav as-unified-nav">
+    <div class="nav-in">
+      <div class="as-nav-identity">
+        <a href="/" class="brand as-logo" aria-label="AdSnoop home">
+          <img src="/brand/adsnoop-wordmark-light.svg" alt="AdSnoop" width="224" height="58">
+        </a>
+        <span class="as-nav-divider" aria-hidden="true"></span>
+        <span class="as-nav-descriptor">Creative intelligence<span class="as-nav-period">.</span></span>
+      </div>
+      <div class="as-nav-actions">
+        <nav class="toplinks" aria-label="Main navigation">
+          <a class="nav-btn" href="/">Home</a>
+          <a class="nav-btn active" href="/portal" aria-current="page">Business Portal</a>
+          <a class="nav-btn" href="/paid-media">Paid Media</a>
+          <a class="nav-btn" href="/organic-social">Organic Social</a>
+          <a class="nav-btn" href="/tiktok-shop">TikTok Shop</a>
+          <a class="nav-btn" href="/my-competitors">My Competitors</a>
+        </nav>
+        <div id="pw-account"></div>
+      </div>
+    </div>
+  </header>
+  <main id="pw-main" class="pw-main" tabindex="-1">
+    <h1>Business Portal</h1>
+    <p role="status">Checking sign-in…</p>
+  </main>
+  <div id="pw-notice" role="status" aria-live="polite"></div>
+  <dialog id="pw-dialog" aria-labelledby="pw-dialog-title"></dialog>
+  <script src="/live/workspace-publishing-dashboard.js?v=1" defer></script>
+  <script src="/live/workspace-publishing.js?v=portal-connect2" defer></script>
+  <script src="/live/personal-workspace.js?v=portal-connect1" defer></script>
+</body>
+</html>

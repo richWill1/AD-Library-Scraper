@@ -13,6 +13,7 @@ const livePages = {
   "/terms": "terms",
   "/data-deletion": "data-deletion",
   "/workspace": "personal-workspace",
+  "/portal": "business-portal",
 };
 
 const seoLive = new Set(["/christmas-ads", "/black-friday-ads", "/meta-updates"]);
@@ -71,7 +72,6 @@ const nextConfig: NextConfig = {
         // Pages with live data get the latest snapshot rendered into the HTML.
         destination: seoLive.has(source) ? `/seo-live${source}` : `/live/${file}.html`,
       })),
-      { source: "/portal", destination: "/live/personal-workspace.html" },
       ...["paid-media", "organic-social"].map(area => ({source: "/" + area, destination: "/workspace-landing/" + area})),
       ...[
         "/paid-media/saved", "/paid-media/:brand/meta", "/paid-media/:brand/meta/:section(ads|creative|messaging|saved|history)",
