@@ -23,7 +23,7 @@ const load = moduleLoader({
 });
 const origin = "https://preview.adsnoop.co.uk";
 Object.assign(process.env, {
-  META_DATABASE_URL: "postgres://test-only", META_TOKEN_ENCRYPTION_KEY: "ab".repeat(32),
+  WORKSPACE_DATABASE_URL: "postgres://test-only", META_TOKEN_ENCRYPTION_KEY: "ab".repeat(32),
   META_APP_ID: "123", META_APP_SECRET: "fixture-app-secret", META_SITE_URL: origin,
   WORKSPACES_ENABLED: "false", META_PUBLISHING_CONFIG_ID: "321", META_PUBLISHING_ENABLED: "true",
 });
@@ -59,6 +59,7 @@ globalThis.fetch = async (input, options) => {
   return Response.json({ id: path.endsWith("/media") ? "888" : "555" });
 };
 
+delete process.env.META_DATABASE_URL;
 const route = await load("app/api/publishing/route.ts");
 const callback = await load("app/api/publishing/callback/route.ts");
 const request = (method, user = "user_Alice", body, site = origin) => route[method](new NextRequest(origin + "/api/publishing", {
