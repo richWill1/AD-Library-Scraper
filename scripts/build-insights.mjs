@@ -400,7 +400,7 @@ function rss() {
 }
 
 // Existing indexable pages keep their place in the sitemap.
-const STATIC_URLS = ['/', '/portal', '/paid-media', '/organic-social', '/christmas-ads', '/black-friday-ads', '/meta-updates'];
+const STATIC_URLS = ['/', '/paid-media', '/organic-social', '/christmas-ads', '/black-friday-ads', '/meta-updates'];
 function latestContentDate(list) {
   return list.map(a => a.updatedAt || a.publishedAt).sort().at(-1);
 }

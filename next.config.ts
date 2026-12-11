@@ -13,7 +13,6 @@ const livePages = {
   "/terms": "terms",
   "/data-deletion": "data-deletion",
   "/workspace": "personal-workspace",
-  "/portal": "business-portal",
 };
 
 const seoLive = new Set(["/christmas-ads", "/black-friday-ads", "/meta-updates"]);
@@ -21,6 +20,8 @@ const seoLive = new Set(["/christmas-ads", "/black-friday-ads", "/meta-updates"]
 const nextConfig: NextConfig = {
   async redirects() {
     return [
+      // The Business Portal is hidden until Meta approves public connections.
+      ...["/portal", "/live/business-portal.html"].map(source => ({ source, destination: "/", permanent: false })),
       { source: "/tracker", destination: "/my-competitors", permanent: true },
       ...Object.entries(livePages).map(([destination, file]) => ({
         source: `/live/${file}.html`,
@@ -53,7 +54,7 @@ const nextConfig: NextConfig = {
         headers: [{ key: "X-Robots-Tag", value: "noindex" }],
       },
       ...["/paid-media/:path+", "/organic-social/:path+", "/tiktok-shop/:path*", "/my-competitors/:path*"].map(source => ({ source, headers: [{ key: "X-Robots-Tag", value: "noindex" }] })),
-      { source: "/portal", has: [{ type: "query", key: "meta" }], headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
+      ...["/portal", "/live/business-portal.html"].map(source => ({ source, headers: [{ key: "X-Robots-Tag", value: "noindex" }] })),
       { source: "/workspace/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
       { source: "/workspace-landing/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
       { source: "/tracker", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
