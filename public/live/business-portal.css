@@ -70,3 +70,13 @@ body[data-business-portal] {
   [data-business-portal] .as-logo img { width: 180px; }
   [data-business-portal] .pw-main { padding-inline: 18px; }
 }
+
+[data-business-portal] :is(.wp-dashboard-nav button,.wp-dashboard-controls button,.wp-dashboard-controls select,.wp-calendar-grid button,.wp-activity-post) {
+  color: var(--pw-navy);
+  background: var(--portal-surface);
+  border-color: var(--pw-line);
+}
+[data-business-portal] :is(.wp-dashboard-nav [aria-pressed="true"],.wp-calendar-grid .wp-calendar-has-posts) {
+  background: #203766;
+}
+[data-business-portal] :is(.wp-calendar-grid small,.wp-activity-post a) { color: #9eb5ff; }

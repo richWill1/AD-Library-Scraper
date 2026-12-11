@@ -24,6 +24,10 @@ Open the **Business Portal** at `/portal`, sign in to AdSnoop, then connect your
 
 On the service used for testing, use the existing Clerk and encrypted Meta storage configuration. Set `META_PUBLISHING_ENABLED=true` and `META_PUBLISHING_CONFIG_ID` to the ID of a Facebook Login for Business **User access token** configuration. Select the Facebook Pages and Instagram assets, and grant `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `instagram_basic` and `instagram_content_publish`. Meta may require additional permissions for certain Instagram Page roles managed through a business portfolio. Register the exact `META_SITE_URL` plus `/api/publishing/callback` as a valid OAuth redirect. Use an app-role account and test destination for the first live check. Obtain the relevant Meta App Review and access levels before offering publishing to external users.
 
+The portal’s Activity and Performance views read posts from the selected connected profile. Request `read_insights` for Facebook and `instagram_manage_insights` for Instagram for post-level reach and views. Availability depends on the profile, post and permissions. The calendar shows posts created through AdSnoop, and groups dates using the browser’s local timezone.
+
+Set `META_PUBLISHING_SCHEDULER_ENABLED=true` on the always-on service that should run scheduled posts. Leave it disabled on preview services that share production storage. The worker checks Postgres every 30 seconds and claims jobs atomically. If the service is offline, scheduled jobs stay in Postgres and resume after the service returns. Jobs more than 24 hours late require rescheduling. Disconnect cancels upcoming posts that have not started publishing.
+
 A pending or unconfirmed history entry means Meta may already have received the post. Check the destination before submitting a replacement. The same request ID will never send a second publish request to Meta.
 
 ## Health

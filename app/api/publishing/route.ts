@@ -8,6 +8,9 @@ import {
   publishingCookie, publishingHistory, readPost,
 } from "@/lib/meta-publishing";
 
+import { publishingActivity } from "@/lib/meta-publishing-activity";
+import { cancelScheduled, publishingCalendar, schedulePost, schedulingEnabled } from "@/lib/meta-publishing-schedule";
+
 export const runtime = "nodejs";
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: {
   "Cache-Control": "private, no-store", Vary: "Authorization",
@@ -55,6 +58,8 @@ async function handle(request: NextRequest) {
     if (request.method === "POST") {
       const input = await command(request);
       if (input.action === "publish" && input.confirmed === true) return json(await publish(user, readPost(input)));
+      if (input.action === "schedule" && input.confirmed === true) return json(await schedulePost(user, readPost(input), input.publishAt));
+      if (input.action === "cancel-scheduled") return json(await cancelScheduled(user, input.requestId));
       if (input.action !== "connect") return json({ error: "Review and confirm your post before publishing." }, 400);
       if (request.headers.get("origin") !== config.origin) return json({ error: "Open the AdSnoop domain configured for Meta Login." }, 400);
       const state = randomBytes(32).toString("base64url");
@@ -71,13 +76,16 @@ async function handle(request: NextRequest) {
       return response;
     }
 
+    const query = request.nextUrl.searchParams;
+    if (query.get("view") === "calendar") return json(await publishingCalendar(user, query.get("month") || ""));
+    if (["activity", "performance"].includes(query.get("view") || "")) return json(await publishingActivity(user, query));
     const [token, history] = await Promise.all([publishingConnection(user), publishingHistory(user)]);
     try {
       const channels = token ? (await destinations(token)).map(({ id, name, platform }) => ({ id, name, platform })) : [];
-      return json({ connected: Boolean(token), channels, history });
+      return json({ connected: Boolean(token), channels, history, scheduling: schedulingEnabled() });
     } catch (error) {
       if (error instanceof OrganicError && error.metaCode === 190) {
-        return json({ connected: false, expired: true, channels: [], history });
+        return json({ connected: false, expired: true, channels: [], history, scheduling: schedulingEnabled() });
       }
       throw error;
     }

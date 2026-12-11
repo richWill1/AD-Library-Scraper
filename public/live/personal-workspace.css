@@ -68,3 +68,26 @@ body:not(.pw-shell) #pw-notice{left:22px}
   overflow-wrap: anywhere;
 }
 .wp-publishing-profiles small { color: var(--pw-muted); }
+
+.wp-dashboard { max-width: 60rem; margin-bottom: 32px; }
+.wp-dashboard-nav,.wp-dashboard-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.wp-dashboard-nav button,.wp-dashboard-controls button,.wp-calendar-grid button {
+  padding: 8px 12px; border: 1px solid var(--pw-line); border-radius: 8px;
+  background: white; color: var(--pw-navy); font: inherit; cursor: pointer;
+}
+.wp-dashboard-nav [aria-pressed="true"] { background: var(--pw-navy); color: white; }
+.wp-dashboard-controls select { margin-left: 8px; padding: 7px; border: 1px solid var(--pw-line); border-radius: 8px; }
+.wp-dashboard-controls [data-dash="months"] { display: flex; align-items: center; gap: 12px; }
+.wp-activity-post { padding: 14px; margin-block: 10px; border: 1px solid var(--pw-line); border-radius: 10px; background: white; }
+.wp-activity-post p { margin: 0 0 6px; }
+.wp-activity-copy { white-space: pre-wrap; overflow-wrap: anywhere; }
+.wp-activity-post a { color: var(--pw-blue); }
+.wp-performance-scroll { overflow-x: auto; }
+.wp-performance-table { width: 100%; border-collapse: collapse; text-align: left; }
+.wp-performance-table :is(th,td) { padding: 9px; border-bottom: 1px solid var(--pw-line); }
+.wp-performance-table p { margin: 0; overflow-wrap: anywhere; min-width: 10rem; }
+.wp-calendar-grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 5px; text-align: center; }
+.wp-calendar-grid button { padding: 7px 2px; min-height: 42px; }
+.wp-calendar-grid button[aria-current] { outline: 2px solid var(--pw-blue); }
+.wp-calendar-grid .wp-calendar-has-posts { background: #edf5ff; }
+.wp-calendar-grid small { display: block; color: var(--pw-blue); }

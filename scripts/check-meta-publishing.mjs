@@ -25,7 +25,7 @@ const origin = "https://preview.adsnoop.co.uk";
 Object.assign(process.env, {
   WORKSPACE_DATABASE_URL: "postgres://test-only", META_TOKEN_ENCRYPTION_KEY: "ab".repeat(32),
   META_APP_ID: "123", META_APP_SECRET: "fixture-app-secret", META_SITE_URL: origin,
-  WORKSPACES_ENABLED: "false", META_PUBLISHING_CONFIG_ID: "321", META_PUBLISHING_ENABLED: "true",
+  WORKSPACES_ENABLED: "false", META_PUBLISHING_SCHEDULER_ENABLED: "true", META_PUBLISHING_CONFIG_ID: "321", META_PUBLISHING_ENABLED: "true",
 });
 
 const posts = [];
@@ -52,6 +52,12 @@ globalThis.fetch = async (input, options) => {
     ] });
   }
   assert.equal(bearer, "Bearer page-secret");
+  if (options.method !== "POST" && path === "12345/published_posts") {
+    return Response.json({ data: [{ id: "12345_555", message: "A post from Meta", reactions: { summary: { total_count: 2 } } }] });
+  }
+  if (options.method !== "POST" && path === "12345_555/insights") {
+    return Response.json({ data: [{ name: "post_media_view", values: [{ value: 0 }] }, { name: "post_total_media_view_unique", values: [{ value: 10 }] }] });
+  }
   assert.equal(options.redirect, "error");
   assert.equal(options.method, "POST");
   posts.push([path, Object.fromEntries(options.body)]);
@@ -62,7 +68,7 @@ globalThis.fetch = async (input, options) => {
 delete process.env.META_DATABASE_URL;
 const route = await load("app/api/publishing/route.ts");
 const callback = await load("app/api/publishing/callback/route.ts");
-const request = (method, user = "user_Alice", body, site = origin) => route[method](new NextRequest(origin + "/api/publishing", {
+const request = (method, user = "user_Alice", body, site = origin, query = "") => route[method](new NextRequest(origin + "/api/publishing" + query, {
   method, headers: { origin: site, authorization: "Bearer " + user, "content-type": "application/json" },
   ...(body && { body: JSON.stringify(body) }),
 }));
@@ -125,11 +131,45 @@ try {
   assert.equal(history.find(item => item.request_id === unconfirmed.requestId).status, "unknown");
   assert.deepEqual((await (await request("GET", "user_Bob")).json()).history, []);
 
+  const activity = "?view=activity&platform=facebook&destination=12345";
+  assert.equal((await request("GET", "user_Bob", undefined, origin, activity)).status, 403);
+  const feed = await (await request("GET", "user_Alice", undefined, origin, activity)).json();
+  assert.equal(feed.rows[0].reactions, 2);
+  assert.equal(feed.rows[0].comments, null);
+  const performance = await (await request("GET", "user_Alice", undefined, origin, activity.replace("activity", "performance"))).json();
+  assert.equal(performance.rows[0].views, 0);
+  assert.equal(performance.rows[0].reach, 10);
+
+  transportFailure = false;
+  const publishAt = new Date(Date.now() + 60 * 60_000).toISOString();
+  const scheduled = { ...input, action: "schedule", requestId: randomUUID(), publishAt };
+  assert.equal((await request("POST", "user_Alice", scheduled)).status, 200);
+  assert.equal((await request("POST", "user_Alice", scheduled)).status, 200);
+  const calendar = "?view=calendar&month=" + publishAt.slice(0, 7);
+  const visits = (await (await request("GET", "user_Alice", undefined, origin, calendar)).json()).entries;
+  assert.equal(visits.filter(item => item.request_id === scheduled.requestId).length, 1);
+  assert.deepEqual((await (await request("GET", "user_Bob", undefined, origin, calendar)).json()).entries, []);
+  const { dispatchDuePosts } = await load("lib/meta-publishing-schedule.ts");
+  await dispatchDuePosts();
+  assert.equal(posts.length, 4);
+  await db.query("UPDATE adsnoop_publishing_schedule SET publish_at=now()-interval '1 minute' WHERE request_id=$1", [scheduled.requestId]);
+  await Promise.all([dispatchDuePosts(), dispatchDuePosts()]);
+  assert.equal(posts.length, 5);
+  assert.equal((await db.query("SELECT status FROM adsnoop_publishing_schedule WHERE request_id=$1", [scheduled.requestId])).rows[0].status, "published");
+
+  const cancelled = { ...scheduled, requestId: randomUUID() };
+  assert.equal((await request("POST", "user_Alice", cancelled)).status, 200);
+  assert.equal((await request("POST", "user_Bob", { action: "cancel-scheduled", requestId: cancelled.requestId })).status, 409);
+  assert.equal((await request("POST", "user_Alice", { action: "cancel-scheduled", requestId: cancelled.requestId })).status, 200);
+  await db.query("UPDATE adsnoop_publishing_schedule SET publish_at=now()-interval '1 minute' WHERE request_id=$1", [cancelled.requestId]);
+  await dispatchDuePosts();
+  assert.equal(posts.length, 5);
+
   assert.equal((await request("DELETE")).status, 200);
   assert.equal((await request("POST", "user_Alice", { ...input, requestId: randomUUID() })).status, 403);
   const disconnected = await (await request("GET")).json();
   assert.equal(disconnected.connected, false);
-  assert.equal(disconnected.history.length, 3);
+  assert.equal(disconnected.history.length, 4);
   console.log("Meta publishing checks passed: OAuth state and replay, encrypted connection, private destinations, confirmation, duplicate and uncertain requests, Instagram publishing and disconnect.");
 } finally {
   await db.close();

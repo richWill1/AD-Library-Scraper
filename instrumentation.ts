@@ -2,6 +2,10 @@
 // (loaded from the last saved result, then refreshed in the background).
 export async function register() {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return;
+  if (process.env.META_PUBLISHING_SCHEDULER_ENABLED === 'true') {
+    const { startPublishingScheduler } = await import('@/lib/meta-publishing-schedule');
+    startPublishingScheduler();
+  }
   // Instagram token: check at start-up and twice a day, warning in the logs
   // two weeks before it would expire.
   if (process.env.RENDER_SERVICE_ID && process.env.META_ORGANIC_ACCESS_TOKEN) {

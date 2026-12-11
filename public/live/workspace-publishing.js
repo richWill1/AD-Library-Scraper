@@ -34,6 +34,7 @@
         <ul class="wp-publishing-profiles" data-pub="profiles" aria-label="Connected business profiles" hidden></ul>
       </section>
       <p data-pub="status" class="wp-publishing-status" role="status"></p>
+      <section class="wp-dashboard" data-pub="dashboard" hidden aria-label="Publishing dashboard"></section>
       <section class="pw-empty" data-pub="composer" hidden aria-labelledby="pub-composer-heading">
         <h2 id="pub-composer-heading">Create a post</h2>
         <form data-pub="form" class="wp-publishing-form">
@@ -41,6 +42,9 @@
           <label>Post text<textarea name="message" rows="5" maxlength="10000"></textarea></label>
           <label data-pub="link">Link to share <small>(optional)</small><input type="url" name="link" maxlength="2048" placeholder="https://example.com/page"></label>
           <label>Public photo URL <small data-pub="photo-help">(optional)</small><input type="url" name="imageUrl" maxlength="2048" placeholder="https://example.com/photo.jpg"></label>
+          <label data-pub="schedule-field" hidden>Schedule for later <small>(optional, local time)</small>
+            <input type="datetime-local" name="publishAt">
+          </label>
           <button type="submit" class="pw-button">Review post</button>
         </form>
       </section>
@@ -72,10 +76,12 @@
     let pending;
     let lastAttempt;
 
-    async function request(method = "GET", data) {
+    const dashboard = window.adsnoopPublishingDashboard.mount(get("dashboard"), request, get("composer"));
+
+    async function request(method = "GET", data, query) {
       const token = await view.auth.token();
       if (!token || !isCurrent()) throw Error("Sign in again to open Meta publishing.");
-      const response = await fetch("/api/publishing", {
+      const response = await fetch("/api/publishing" + (query ? "?" + query : ""), {
         method, headers: { Authorization: "Bearer " + token, ...(data && { "Content-Type": "application/json" }) },
         body: data && JSON.stringify(data), cache: "no-store", signal: AbortSignal.timeout(50000),
       });
@@ -154,7 +160,9 @@
         get("refresh").textContent = "Refresh profiles";
         get("connect").textContent = result.connected || result.expired ? "Reconnect Meta Business Suite" : "Connect Meta Business Suite";
         get("disconnect").hidden = !result.connected && !result.expired;
-        get("composer").hidden = !channels.length;
+        get("schedule-field").hidden = result.scheduling !== true;
+        fields.publishAt.disabled = result.scheduling !== true;
+        dashboard.profiles(channels);
         renderHistory(result.history);
       } catch (error) {
         if (!isCurrent()) return;
@@ -164,7 +172,8 @@
         connectAllowed = error.status !== 401 && error.status !== 503;
         get("refresh").hidden = error.status === 503;
         get("refresh").textContent = "Try again";
-        get("composer").hidden = get("disconnect").hidden = get("profiles").hidden = true;
+        dashboard.profiles([]);
+        get("disconnect").hidden = get("profiles").hidden = true;
       } finally {
         busy = false;
         get("refresh").disabled = get("disconnect").disabled = false;
@@ -180,7 +189,7 @@
       url.searchParams.delete("meta");
       history.replaceState(null, "", url);
     }
-    get("refresh").onclick = () => { void load(); };
+    get("refresh").onclick = () => { dashboard.profiles(channels, true); void load(); };
     get("connect").onclick = async () => {
       if (busy || !connectAllowed) return;
       busy = true;
@@ -222,13 +231,20 @@
       if (!messageText && !link && !imageUrl) { message("Add text, a link or a photo."); return; }
       if (link && imageUrl) { message("Use one attachment type per post."); return; }
       if (messageText.length > fields.message.maxLength) { message("Shorten your caption before publishing."); return; }
-      const post = { platform: channel.platform, destination: channel.id, message: messageText, link, imageUrl };
+      const time = fields.publishAt.disabled || !fields.publishAt.value ? null : new Date(fields.publishAt.value);
+      if (time && (!Number.isFinite(time.getTime()) || time.getTime() < Date.now() + 2 * 60_000)) {
+        message("Choose a time at least two minutes ahead."); return;
+      }
+      const post = { platform: channel.platform, destination: channel.id, message: messageText, link, imageUrl,
+        ...(time && { publishAt: time.toISOString() }) };
       const fingerprint = JSON.stringify(post);
       const requestId = lastAttempt?.fingerprint === fingerprint ? lastAttempt.requestId : crypto.randomUUID();
-      pending = { action: "publish", confirmed: true, requestId, ...post };
-      get("confirm").textContent = lastAttempt?.requestId === requestId ? "Retry same request" : "Publish now";
-      get("review-title").textContent = `Publish to ${channelName(channel.platform)}?`;
-      get("review-details").textContent = `This post will go live on ${channel.name}.`;
+      pending = { action: time ? "schedule" : "publish", confirmed: true, requestId, ...post };
+      get("confirm").textContent = lastAttempt?.requestId === requestId ? "Retry same request" : time ? "Schedule post" : "Publish now";
+      get("review-title").textContent = `${time ? "Schedule on" : "Publish to"} ${channelName(channel.platform)}?`;
+      get("review-details").textContent = time
+        ? `This post is scheduled for ${channel.name} at ${time.toLocaleString("en-GB")}.`
+        : `This post will go live on ${channel.name}.`;
       get("review-message").textContent = messageText;
       get("review-message").hidden = !messageText;
       get("review-media").replaceChildren(...[link, imageUrl].filter(Boolean).map(value => {
@@ -243,7 +259,7 @@
       if (busy || !pending) return;
       busy = true;
       review.close();
-      message("Publishing…");
+      message(pending.action === "schedule" ? "Scheduling…" : "Publishing…");
       form.querySelector("button").disabled = true;
       try {
         const { action, confirmed, requestId, ...post } = pending;
@@ -251,8 +267,9 @@
         const result = await request("POST", pending);
         lastAttempt = null;
         if (isCurrent()) {
-          fields.message.value = fields.link.value = fields.imageUrl.value = "";
-          message("Published to Meta. Post ID " + result.id + ".");
+          fields.message.value = fields.link.value = fields.imageUrl.value = fields.publishAt.value = "";
+          message(result.publishAt ? "Post scheduled." : "Published to Meta. Post ID " + result.id + ".");
+          if (result.publishAt) dashboard.showCalendar(result.publishAt);
         }
       } catch (error) {
         if (error.status >= 400 && error.status < 500 && error.status !== 409) lastAttempt = null;
