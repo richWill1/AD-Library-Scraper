@@ -3,15 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="robots" content="noindex">
-  <title>Business Portal | AdSnoop</title>
+  <title>Facebook &amp; Instagram Business Portal | AdSnoop</title>
+  <meta name="description" content="Connect your Facebook Page and professional Instagram profile to AdSnoop. Review organic post performance, plan content and publish from one private business portal.">
+  <link rel="canonical" href="https://adsnoop.co.uk/portal">
+  <meta property="og:title" content="Facebook &amp; Instagram Business Portal | AdSnoop">
+  <meta property="og:description" content="Review your Facebook and Instagram activity, compare post performance and plan organic social content in AdSnoop.">
+  <meta property="og:url" content="https://adsnoop.co.uk/portal">
+  <meta property="og:type" content="website">
   <link rel="icon" href="/favicon.svg">
   <link rel="stylesheet" href="/live/header.css">
   <link rel="stylesheet" href="/live/personal-workspace.css?v=3">
-  <link rel="stylesheet" href="/live/business-portal.css?v=2">
+  <link rel="stylesheet" href="/live/business-portal.css?v=3">
 </head>
 <body data-private-workspace data-business-portal>
-  <a class="pw-skip" href="#pw-main">Skip to Business Portal</a>
+  <a class="pw-skip" href="#portal-title">Skip to Business Portal</a>
   <header class="topnav as-unified-nav">
     <div class="nav-in">
       <div class="as-nav-identity">
@@ -34,14 +39,43 @@
       </div>
     </div>
   </header>
-  <main id="pw-main" class="pw-main" tabindex="-1">
-    <h1>Business Portal</h1>
-    <p role="status">Checking sign-in…</p>
+  <main>
+    <section class="portal-hero" data-fx="signals" aria-labelledby="portal-title">
+      <canvas class="fx-canvas" aria-hidden="true"></canvas>
+      <div class="portal-hero-inner">
+        <div>
+          <p class="portal-kicker">AdSnoop Business Portal</p>
+          <h1 id="portal-title">Meta Business Portal</h1>
+          <p>Manage your Facebook Page and professional Instagram profile. See what you’ve posted, how it performed and what’s going out next.</p>
+          <div id="portal-entry"></div>
+        </div>
+        <div class="portal-orbit" aria-hidden="true"><span></span><span></span><span></span><i></i></div>
+      </div>
+    </section>
+    <div id="pw-main" class="pw-main" tabindex="-1" hidden></div>
+    <div id="portal-overview" class="portal-overview">
+      <section aria-labelledby="portal-tools">
+        <h2 id="portal-tools">Manage Facebook and Instagram in one place</h2>
+        <div class="portal-features">
+          <article><h3>See recent activity</h3><p>Browse published Facebook Page posts and Instagram media. Switch between the business profiles you’ve connected.</p></article>
+          <article><h3>Review social performance</h3><p>Compare post-level views, reach, reactions and comments where Meta provides them. Find the posts worth learning from before planning your next campaign.</p></article>
+          <article><h3>Plan and publish posts</h3><p>Review content before you publish it to the selected profile. When scheduling is enabled, see the posts planned through AdSnoop in your calendar.</p></article>
+        </div>
+      </section>
+      <section class="portal-faq" aria-labelledby="portal-questions">
+        <h2 id="portal-questions">Connecting Meta to AdSnoop</h2>
+        <details><summary>Which Facebook and Instagram profiles can I connect?</summary><p>Connect Facebook Pages you manage and professional Instagram profiles linked to those Pages. Meta asks which profiles and permissions you want to share.</p></details>
+        <details><summary>Can anyone else see my Facebook or Instagram insights?</summary><p>Your connected profiles, insights and publishing history are private to your signed-in AdSnoop account. Disconnect Meta in the portal to remove AdSnoop’s saved connection.</p></details>
+        <details><summary>Can I use the portal to publish paid ads?</summary><p>The portal is for organic social posts. Use AdSnoop’s <a href="/paid-media">paid media research</a> to explore public competitor ads.</p></details>
+      </section>
+    </div>
   </main>
   <div id="pw-notice" role="status" aria-live="polite"></div>
   <dialog id="pw-dialog" aria-labelledby="pw-dialog-title"></dialog>
-  <script src="/live/workspace-publishing-dashboard.js?v=1" defer></script>
-  <script src="/live/workspace-publishing.js?v=portal-connect2" defer></script>
-  <script src="/live/personal-workspace.js?v=portal-connect1" defer></script>
+  <script src="/live/hero-fx.js" defer></script>
+  <script src="/live/business-portal.js?v=1" defer></script>
+  <script src="/live/workspace-publishing-dashboard.js?v=2" defer></script>
+  <script src="/live/workspace-publishing.js?v=portal-profile1" defer></script>
+  <script src="/live/personal-workspace.js?v=portal-profile1" defer></script>
 </body>
 </html>

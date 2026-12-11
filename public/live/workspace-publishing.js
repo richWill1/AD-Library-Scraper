@@ -4,7 +4,10 @@
   const oauthMessages = {
     connected: "Meta connected.",
     cancelled: "Meta sign-in was cancelled.",
-    "no-destinations": "Meta returned no profiles with publishing access. Check the business profiles and permissions you selected.",
+    "no-destinations": "Meta returned no Pages for this Facebook account. In Meta Business Settings, check that your account is assigned to the Page, then reconnect.",
+    "portfolio-permission": "Meta didn't return any Pages. If your Page belongs to a Business Portfolio, allow Business Manager access when reconnecting.",
+    "page-permissions": "Meta didn't grant the permissions to list and read your Pages. Reconnect and approve those permissions.",
+    "page-access": "Meta listed your Pages without usable Page access. Check your Page access in Meta Business Settings, then reconnect.",
     failed: "Meta sign-in could not be completed. Try connecting again.",
   };
   let active;
@@ -20,8 +23,7 @@
     root.className = "wp-publishing";
     root.innerHTML = `
       <div class="pw-heading-row">
-        <div><h1>Business Portal</h1>
-          <p class="pw-intro">Write and publish organic posts to your Facebook Page or linked professional Instagram profile.</p></div>
+        <h2>Your connected profiles</h2>
         <button type="button" class="pw-button secondary" data-pub="refresh" hidden>Refresh profiles</button>
       </div>
       <section class="pw-empty" aria-labelledby="pub-connect-heading">
@@ -135,7 +137,7 @@
         if (!isCurrent()) return;
         const chosen = fields.destination.value;
         channels = result.channels;
-        fields.destination.replaceChildren(...channels.map(channel => {
+        fields.destination.replaceChildren(...channels.filter(channel => channel.canPublish).map(channel => {
           const option = new Option(channelName(channel.platform) + " · " + channel.name, channel.platform + ":" + channel.id);
           option.selected = option.value === chosen;
           return option;
@@ -146,15 +148,15 @@
         profiles.replaceChildren(...channels.map(channel => {
           const profile = document.createElement("li");
           const platform = document.createElement("small");
-          platform.textContent = channelName(channel.platform);
+          platform.textContent = channelName(channel.platform) + (channel.canPublish ? "" : " · Insights only");
           const name = document.createElement("strong");
           name.textContent = channel.name;
           profile.append(platform, name);
           return profile;
         }));
-        get("connection").textContent = result.expired ? "Your connection expired. Reconnect Meta to publish."
-          : result.connected ? (channels.length ? "Connected. You can publish to the profiles listed below."
-            : "Connected. Meta returned no profiles with publishing access.") : "Continue to Meta to sign in and select the business profiles you want to connect.";
+        get("connection").textContent = result.expired ? "Your connection expired. Reconnect Meta to restore access."
+          : result.connected ? (channels.length ? "Connected to your AdSnoop account."
+            : oauthMessages[result.issue] || "Meta returned no eligible profiles.") : "Continue to Meta to sign in and select the business profiles you want to connect.";
         connectAllowed = true;
         get("refresh").hidden = !result.connected;
         get("refresh").textContent = "Refresh profiles";
@@ -183,9 +185,10 @@
     }
 
     const url = new URL(location.href);
-    const outcome = oauthMessages[url.searchParams.get("meta")];
-    if (outcome) {
-      message(outcome);
+    const callbackResult = url.searchParams.get("meta");
+    const outcome = oauthMessages[callbackResult];
+    if (outcome || callbackResult === "verify-account") {
+      if (outcome) message(outcome);
       url.searchParams.delete("meta");
       history.replaceState(null, "", url);
     }
@@ -281,7 +284,19 @@
         if (isCurrent()) void load();
       }
     };
-    void load();
+    async function initialise() {
+      if (callbackResult === "verify-account") {
+        message("Verifying your AdSnoop account…");
+        try {
+          await request("POST", { action: "finish-connect" });
+          if (isCurrent()) message("Meta connected.");
+        } catch (error) {
+          if (isCurrent()) message(error.message);
+        }
+      }
+      if (isCurrent()) await load();
+    }
+    void initialise();
   }
 
   window.adsnoopPublishing = { mount };

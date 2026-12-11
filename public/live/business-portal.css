@@ -80,3 +80,72 @@ body[data-business-portal] {
   background: #203766;
 }
 [data-business-portal] :is(.wp-calendar-grid small,.wp-activity-post a) { color: #9eb5ff; }
+
+.portal-hero {
+  --portal-x: 0px;
+  --portal-y: 0px;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: radial-gradient(ellipse at 77% 48%, #262056 0%, transparent 55%), #090e20;
+  border-bottom: 1px solid var(--pw-line);
+}
+.portal-hero .fx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: .72; }
+.portal-hero-inner,.portal-overview {
+  position: relative;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding: clamp(42px,7vw,88px) 24px;
+}
+.portal-hero-inner { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(230px, .8fr); gap: 28px; align-items: center; }
+.portal-hero h1 { margin: 10px 0 14px; font-size: clamp(38px,6vw,78px); letter-spacing: -.065em; line-height: 1.02; }
+.portal-hero p { max-width: 35rem; font-size: 17px; color: var(--pw-muted); }
+.portal-hero .portal-kicker { font-size: 12px; color: #aabaff; font-weight: 650; letter-spacing: .11em; text-transform: uppercase; }
+.portal-orbit {
+  position: relative;
+  justify-self: center;
+  width: min(315px, 100%);
+  aspect-ratio: 1;
+  transform: translate3d(var(--portal-x),var(--portal-y),0);
+  transition: transform .22s ease-out;
+  filter: drop-shadow(0 0 32px #705bff44);
+}
+.portal-orbit span {
+  position: absolute; inset: 15% 1%; border: 2px solid #9f9cff; border-radius: 50%;
+  transform: rotate(-30deg);
+}
+.portal-orbit span:nth-child(2) { transform: rotate(30deg); border-color: #5de3d5; }
+.portal-orbit span:nth-child(3) { transform: rotate(90deg); border-color: #e38fe9; }
+.portal-orbit i {
+  position: absolute; inset: 39%; border-radius: 50%;
+  background: radial-gradient(circle at 34% 32%, #d3deff, #775bf4 42%, #2a2266 78%);
+  box-shadow: 0 0 36px #876dff80;
+  animation: portal-pulse 4.6s ease-in-out infinite alternate;
+}
+@keyframes portal-pulse { to { transform: scale(1.15); } }
+.portal-overview h2 { font-size: clamp(25px,3vw,34px); margin: 0 0 18px; line-height: 1.15; letter-spacing: -.035em; }
+.portal-features { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; }
+.portal-features article,.portal-faq details { padding: 19px; background: var(--portal-surface); border: 1px solid var(--pw-line); border-radius: 14px; }
+.portal-features h3 { margin: 0 0 8px; font-size: 17px; }
+.portal-features p,.portal-faq p { margin: 0; color: var(--pw-muted); }
+.portal-faq { margin-top: clamp(30px,5vw,60px); }
+.portal-faq details { margin-bottom: 8px; }
+.portal-faq summary { cursor: pointer; font-weight: 650; }
+.portal-faq p { margin-top: 10px; }
+.portal-faq a { color: #aabaff; text-decoration: underline; }
+[data-business-portal] .pw-main { padding-top: 34px; }
+@media (max-width: 720px) {
+  .portal-hero-inner { grid-template-columns: minmax(0,1fr); gap: 22px; }
+  .portal-orbit { width: min(170px,48vw); justify-self: start; }
+  .portal-features { grid-template-columns: minmax(0,1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .portal-orbit { transition: none; transform: none; }
+  .portal-orbit i { animation: none; }
+}
+
+[data-portal-signed-in] .portal-hero-inner { padding-block: clamp(25px,4vw,52px); }
+[data-portal-signed-in] .portal-orbit { width: min(175px,100%); }
+@media (max-width: 720px) {
+  [data-portal-signed-in] .portal-orbit { display: none; }
+}

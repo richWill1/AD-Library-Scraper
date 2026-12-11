@@ -31,6 +31,7 @@ Object.assign(process.env, {
 const posts = [];
 const scopes = ["pages_show_list", "pages_read_engagement", "pages_manage_posts", "instagram_basic", "instagram_content_publish"];
 let transportFailure = false;
+let includePages = true;
 globalThis.fetch = async (input, options) => {
   const url = new URL(input);
   const path = url.pathname.replace(/^\/v26\.0\//, "");
@@ -46,6 +47,7 @@ globalThis.fetch = async (input, options) => {
   }
   if (path === "me/accounts") {
     assert.equal(bearer, "Bearer long-lived-secret");
+    if (!includePages) return Response.json({ data: [] });
     return Response.json({ data: [
       { id: "12345", name: "Test Page", access_token: "page-secret", tasks: ["CREATE_CONTENT"], instagram_business_account: { id: "67890", username: "testbusiness" } },
       { id: "99999", name: "Restricted Page", access_token: "restricted-secret", tasks: ["ADVERTISE"] },
@@ -68,8 +70,8 @@ globalThis.fetch = async (input, options) => {
 delete process.env.META_DATABASE_URL;
 const route = await load("app/api/publishing/route.ts");
 const callback = await load("app/api/publishing/callback/route.ts");
-const request = (method, user = "user_Alice", body, site = origin, query = "") => route[method](new NextRequest(origin + "/api/publishing" + query, {
-  method, headers: { origin: site, authorization: "Bearer " + user, "content-type": "application/json" },
+const request = (method, user = "user_Alice", body, site = origin, query = "", cookie = "") => route[method](new NextRequest(origin + "/api/publishing" + query, {
+  method, headers: { origin: site, authorization: "Bearer " + user, "content-type": "application/json", cookie },
   ...(body && { body: JSON.stringify(body) }),
 }));
 const input = { action: "publish", confirmed: true, platform: "facebook", destination: "12345",
@@ -91,16 +93,32 @@ try {
   }), { headers: { cookie } });
   const state = authorize.searchParams.get("state");
   assert.match((await callback.GET(callbackRequest("forged"))).headers.get("location"), /meta=failed/);
-  assert.equal((await callback.GET(callbackRequest(state))).headers.get("location"), origin + "/portal?meta=connected");
+  const redirect = await callback.GET(callbackRequest(state));
+  assert.equal(redirect.headers.get("location"), origin + "/portal?meta=verify-account");
+  const pending = redirect.cookies.get("adsnoop-publishing-pending");
+  assert.ok(pending?.value);
+  const pendingCookie = pending.name + "=" + pending.value;
+  const complete = { action: "finish-connect" };
+  assert.equal((await request("POST", "user_Bob", complete, origin, "", pendingCookie)).status, 409);
+  assert.equal((await (await request("GET")).json()).connected, false);
+  assert.equal((await request("POST", "user_Alice", complete, origin, "", pendingCookie)).status, 200);
+  assert.equal((await request("POST", "user_Alice", complete, origin, "", pendingCookie)).status, 409);
   assert.match((await callback.GET(callbackRequest(state))).headers.get("location"), /meta=failed/);
   const { rows } = await db.query("SELECT credential FROM adsnoop_publishing_connections");
   assert.ok(!rows[0].credential.includes("long-lived-secret"));
 
   const connected = await (await request("GET")).text();
   assert.ok(!connected.includes("page-secret"));
+  const { discoverDestinations } = await load("lib/meta-publishing.ts");
+  includePages = false;
+  assert.equal((await discoverDestinations("long-lived-secret")).issue, "portfolio-permission");
+  scopes.push("business_management");
+  assert.equal((await discoverDestinations("long-lived-secret")).issue, "no-destinations");
+  includePages = true;
   assert.deepEqual(JSON.parse(connected).channels, [
-    { id: "12345", name: "Test Page", platform: "facebook" },
-    { id: "67890", name: "@testbusiness", platform: "instagram" },
+    { id: "12345", name: "Test Page", platform: "facebook", canPublish: true },
+    { id: "67890", name: "@testbusiness", platform: "instagram", canPublish: true },
+    { id: "99999", name: "Restricted Page", platform: "facebook", canPublish: false },
   ]);
   assert.equal((await request("POST", "user_Bob", input)).status, 403);
   assert.equal((await request("POST", "user_Alice", { ...input, confirmed: false })).status, 400);

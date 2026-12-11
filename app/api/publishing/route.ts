@@ -4,8 +4,8 @@ import { sameSiteRequest, sessionUser } from "@/lib/clerk-auth";
 import { createLoginState, seal } from "@/lib/meta-token-store";
 import { OrganicError, version } from "@/lib/organic";
 import {
-  destinations, disconnectPublishing, publish, publishingConfig, publishingConnection,
-  publishingCookie, publishingHistory, readPost,
+  discoverDestinations, disconnectPublishing, finishPublishingConnection, publish, publishingConfig, publishingConnection,
+  publishingCookie, publishingHistory, publishingPendingCookie, readPost,
 } from "@/lib/meta-publishing";
 
 import { publishingActivity } from "@/lib/meta-publishing-activity";
@@ -57,6 +57,13 @@ async function handle(request: NextRequest) {
     }
     if (request.method === "POST") {
       const input = await command(request);
+      if (input.action === "finish-connect") {
+        const ticket = request.cookies.get(publishingPendingCookie)?.value || "";
+        if (!await finishPublishingConnection(ticket, user)) return json({ error: "Return to the same AdSnoop account that started this connection, or connect again." }, 409);
+        const response = json({ connected: true });
+        response.cookies.set(publishingPendingCookie, "", { path: "/api/publishing", maxAge: 0 });
+        return response;
+      }
       if (input.action === "publish" && input.confirmed === true) return json(await publish(user, readPost(input)));
       if (input.action === "schedule" && input.confirmed === true) return json(await schedulePost(user, readPost(input), input.publishAt));
       if (input.action === "cancel-scheduled") return json(await cancelScheduled(user, input.requestId));
@@ -66,7 +73,7 @@ async function handle(request: NextRequest) {
       await createLoginState(state, Date.now());
       const params = new URLSearchParams({
         client_id: config.appId, config_id: config.configId, redirect_uri: config.callback,
-        state, response_type: "code", override_default_response_type: "true",
+        state, response_type: "code", override_default_response_type: "true", auth_type: "rerequest",
       });
       const response = json({ url: "https://www.facebook.com/" + version + "/dialog/oauth?" + params });
       response.cookies.set(publishingCookie, seal({ user, state }, publishingCookie), {
@@ -81,8 +88,9 @@ async function handle(request: NextRequest) {
     if (["activity", "performance"].includes(query.get("view") || "")) return json(await publishingActivity(user, query));
     const [token, history] = await Promise.all([publishingConnection(user), publishingHistory(user)]);
     try {
-      const channels = token ? (await destinations(token)).map(({ id, name, platform }) => ({ id, name, platform })) : [];
-      return json({ connected: Boolean(token), channels, history, scheduling: schedulingEnabled() });
+      const discovery = token ? await discoverDestinations(token) : { channels: [], issue: null };
+      const channels = discovery.channels.map(({ id, name, platform, canPublish }) => ({ id, name, platform, canPublish }));
+      return json({ connected: Boolean(token), channels, issue: discovery.issue, history, scheduling: schedulingEnabled() });
     } catch (error) {
       if (error instanceof OrganicError && error.metaCode === 190) {
         return json({ connected: false, expired: true, channels: [], history, scheduling: schedulingEnabled() });

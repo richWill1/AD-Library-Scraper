@@ -5,6 +5,7 @@ import { metaFetch } from "@/lib/meta-api";
 import { database, publishingDatabaseUrl, seal, unseal } from "@/lib/meta-token-store";
 
 const callbackPath = "/api/publishing/callback";
+export const publishingPendingCookie = "adsnoop-publishing-pending";
 export const publishingCookie = "adsnoop-publishing-login";
 export const publishingView = "/portal";
 
@@ -18,24 +19,25 @@ export const publishingConfig = () => {
   };
 };
 
-export type Destination = { id: string; name: string; platform: "facebook" | "instagram"; token: string };
+export type Destination = { id: string; name: string; platform: "facebook" | "instagram"; token: string; canPublish: boolean };
 type Page = {
   id?: string; name?: string; tasks?: string[]; access_token?: string;
   instagram_business_account?: { id?: string; username?: string };
 };
 
-export async function destinations(token: string) {
+const publishingTasks = new Set(["CREATE_CONTENT", "MANAGE", "PROFILE_PLUS_CREATE_CONTENT", "PROFILE_PLUS_FULL_CONTROL", "PROFILE_PLUS_MANAGE"]);
+
+export async function discoverDestinations(token: string) {
   const permissions = await graph("me/permissions", { limit: "100" }, token);
   const granted = new Set<string>((Array.isArray(permissions.data) ? permissions.data : [])
     .filter((item: { status?: string }) => item.status === "granted")
     .map((item: { permission: string }) => item.permission));
-  if (!granted.has("pages_show_list") || !granted.has("pages_read_engagement")) return [];
-  const facebook = granted.has("pages_manage_posts");
-  const instagram = granted.has("instagram_basic") && granted.has("instagram_content_publish");
-  if (!facebook && !instagram) return [];
-
+  if (!granted.has("pages_show_list") || !granted.has("pages_read_engagement")) {
+    return { channels: [], issue: "page-permissions" };
+  }
   const found = new Map<string, Destination>();
   let after = "";
+  let listed = 0;
   for (let batch = 0; batch < 20; batch++) {
     const result = await graph("me/accounts", {
       fields: "id,name,access_token,tasks,instagram_business_account{id,username}",
@@ -43,20 +45,30 @@ export async function destinations(token: string) {
     }, token);
     if (!Array.isArray(result.data)) throw new OrganicError("Meta returned an incomplete Page list.", 502);
     for (const page of result.data as Page[]) {
-      if (!page.access_token || !page.id || !idPattern.test(page.id) || typeof page.name !== "string" ||
-          !Array.isArray(page.tasks) || !page.tasks.some(task => ["CREATE_CONTENT", "PROFILE_PLUS_CREATE_CONTENT", "MANAGE", "PROFILE_PLUS_FULL_CONTROL"].includes(task))) continue;
-      if (facebook) found.set("facebook:" + page.id, { id: page.id, name: page.name, platform: "facebook", token: page.access_token });
+      listed++;
+      if (!page?.access_token || !page.id || !idPattern.test(page.id) || typeof page.name !== "string") continue;
+      const content = Array.isArray(page.tasks) && page.tasks.some(task => publishingTasks.has(task));
+      found.set("facebook:" + page.id, {
+        id: page.id, name: page.name, platform: "facebook", token: page.access_token,
+        canPublish: content && granted.has("pages_manage_posts"),
+      });
       const ig = page.instagram_business_account;
-      if (instagram && ig?.id && idPattern.test(ig.id)) found.set("instagram:" + ig.id, {
+      if (granted.has("instagram_basic") && ig?.id && idPattern.test(ig.id)) found.set("instagram:" + ig.id, {
         id: ig.id, name: typeof ig.username === "string" && ig.username ? "@" + ig.username : page.name,
         platform: "instagram", token: page.access_token,
+        canPublish: content && granted.has("instagram_content_publish"),
       });
     }
     const next = result.paging?.next && result.paging?.cursors?.after;
     if (typeof next !== "string" || !next || next === after || next.length > 4000) break;
     after = next;
   }
-  return [...found.values()];
+  const channels = [...found.values()];
+  return { channels, issue: channels.length ? null : listed ? "page-access" : granted.has("business_management") ? "no-destinations" : "portfolio-permission" };
+}
+
+export async function destinations(token: string) {
+  return (await discoverDestinations(token)).channels;
 }
 
 let schema: Promise<unknown> | undefined;
@@ -66,6 +78,11 @@ export async function publishingStorage() {
     CREATE TABLE IF NOT EXISTS adsnoop_publishing_connections (
       user_id text PRIMARY KEY, credential text NOT NULL, connected_at timestamptz NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS adsnoop_publishing_pending (
+      ticket_hash text PRIMARY KEY, user_id text NOT NULL, credential text NOT NULL,
+      started_at timestamptz NOT NULL, expires_at timestamptz NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS adsnoop_publishing_pending_expiry ON adsnoop_publishing_pending(expires_at);
     CREATE TABLE IF NOT EXISTS adsnoop_publishing_posts (
       user_id text NOT NULL, request_id uuid NOT NULL, fingerprint text NOT NULL,
       platform text NOT NULL, destination_name text NOT NULL, message text NOT NULL,
@@ -90,13 +107,30 @@ export async function publishingStorage() {
   return db;
 }
 
-export async function savePublishingConnection(user: string, token: string, startedAt: number) {
+const hashTicket = (ticket: string) => createHash("sha256").update(ticket).digest("hex");
+
+export async function stagePublishingConnection(ticket: string, user: string, token: string, startedAt: number) {
+  const db = await publishingStorage();
+  await db.query("DELETE FROM adsnoop_publishing_pending WHERE expires_at <= now()");
+  await db.query(`
+    INSERT INTO adsnoop_publishing_pending(ticket_hash,user_id,credential,started_at,expires_at)
+    VALUES($1,$2,$3,$4,now()+interval '5 minutes')
+  `, [hashTicket(ticket), user, seal(token, "publishing:" + user), new Date(startedAt)]);
+}
+
+export async function finishPublishingConnection(ticket: string, user: string) {
+  if (!/^[a-zA-Z0-9_-]{43}$/.test(ticket)) return false;
   const db = await publishingStorage();
   const result = await db.query(`
-    INSERT INTO adsnoop_publishing_connections(user_id,credential,connected_at) VALUES($1,$2,$3)
+    WITH pending AS (
+      DELETE FROM adsnoop_publishing_pending WHERE ticket_hash=$1 AND user_id=$2 AND expires_at>now()
+      RETURNING user_id,credential,started_at
+    )
+    INSERT INTO adsnoop_publishing_connections(user_id,credential,connected_at)
+    SELECT user_id,credential,started_at FROM pending
     ON CONFLICT(user_id) DO UPDATE SET credential=EXCLUDED.credential, connected_at=EXCLUDED.connected_at
-    WHERE adsnoop_publishing_connections.connected_at <= EXCLUDED.connected_at RETURNING user_id
-  `, [user, seal(token, "publishing:" + user), new Date(startedAt)]);
+    WHERE adsnoop_publishing_connections.connected_at<=EXCLUDED.connected_at RETURNING user_id
+  `, [hashTicket(ticket), user]);
   return result.rowCount === 1;
 }
 
@@ -215,7 +249,7 @@ export async function publish(user: string, post: Post) {
   if (repeat) return repeat;
   const token = await publishingConnection(user);
   if (!token) throw new OrganicError("Connect Meta before publishing.", 403);
-  const match = (await destinations(token)).find(item => item.id === post.destination && item.platform === post.platform);
+  const match = (await destinations(token)).find(item => item.id === post.destination && item.platform === post.platform && item.canPublish);
   if (!match) throw new OrganicError("This destination is unavailable for your Meta account.", 403);
 
   // Reserve the operation before the external write. Duplicate requests cannot

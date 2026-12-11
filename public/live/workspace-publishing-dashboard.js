@@ -216,6 +216,9 @@
       profiles(next, force = false) {
         const changed = JSON.stringify(channels) !== JSON.stringify(next);
         channels = next;
+        const publishable = channels.some(item => item.canPublish);
+        root.querySelector('[data-view="compose"]').hidden = !publishable;
+        if (!publishable && view === "compose") view = "activity";
         root.hidden = !next.length;
         if (!next.length) { requestNumber++; compose.hidden = true; return; }
         if (changed) {

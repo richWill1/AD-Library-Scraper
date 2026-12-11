@@ -53,7 +53,7 @@ const nextConfig: NextConfig = {
         headers: [{ key: "X-Robots-Tag", value: "noindex" }],
       },
       ...["/paid-media/:path+", "/organic-social/:path+", "/tiktok-shop/:path*", "/my-competitors/:path*"].map(source => ({ source, headers: [{ key: "X-Robots-Tag", value: "noindex" }] })),
-      { source: "/portal", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
+      { source: "/portal", has: [{ type: "query", key: "meta" }], headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
       { source: "/workspace/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
       { source: "/workspace-landing/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
       { source: "/tracker", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },

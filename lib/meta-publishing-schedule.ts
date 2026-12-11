@@ -18,7 +18,7 @@ export async function schedulePost(user: string, post: Post, date: unknown) {
   const db = await publishingStorage();
   const token = await publishingConnection(user);
   if (!token) throw new OrganicError("Connect Meta before scheduling.", 403);
-  const match = (await destinations(token)).find(item => item.id === post.destination && item.platform === post.platform);
+  const match = (await destinations(token)).find(item => item.id === post.destination && item.platform === post.platform && item.canPublish);
   if (!match) throw new OrganicError("This destination is unavailable for your Meta account.", 403);
 
   const result = await db.query(`

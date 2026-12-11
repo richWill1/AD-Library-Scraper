@@ -15,7 +15,7 @@ function notify(message){let el=$('pw-notice');if(!el){el=document.createElement
 function rememberProject(){try{sessionStorage.setItem(activeKey(),projectId);}catch{}}
 function emitSaved(){window.dispatchEvent(new CustomEvent('adsnoop:workspace-updated',{detail:{ads:entries('ad')}}));}
 function selectProject(id){projectId=snapshot?.projects.some(p=>p.id===id)?id:snapshot?.projects[0]?.id||'';rememberProject();sidebar();context();emitSaved();if(standalone)render();}
-function readView(){if(portal){view='publishing';document.title='Business Portal | AdSnoop';return;}const params=new URLSearchParams(location.search);view=['overview','projects','saved','collections','competitors','history','briefs','publishing','settings'].includes(params.get('view'))?params.get('view'):'overview';}
+function readView(){if(portal){view='publishing';return;}const params=new URLSearchParams(location.search);view=['overview','projects','saved','collections','competitors','history','briefs','publishing','settings'].includes(params.get('view'))?params.get('view'):'overview';}
 function sidebar(){
  // The sidebar belongs to the authenticated Radar/workspace experience.
  // Public research keeps its original header, including for signed-in users.
@@ -85,7 +85,17 @@ function entryCard(e){
 function localAds(){const rows=new Map();for(const key of ['adsnoop-live-preview-saved-v1','research-board-v2'])try{const data=JSON.parse(localStorage.getItem(key)||'[]');for(const ad of Array.isArray(data)?data:[])if(ad&&/^\d{1,30}$/.test(ad.id)&&typeof ad.copy==='string')rows.set(ad.id,ad);}catch{}return [...rows.values()];}
 function render(){
  if(!standalone)return;const main=$('pw-main');if(loading&&!snapshot){main.innerHTML='<p role="status" class="pw-body-status">Loading your private projects and saved ideas…</p>';return;}
- if(portal&&!enabled){main.innerHTML=empty('Business Portal','AdSnoop sign-in is temporarily unavailable.');return;}
+ if(portal){
+  const entry=$('portal-entry'), overview=$('portal-overview');
+  const signedIn=enabled&&!!identity;
+  main.hidden=!signedIn;
+  overview.hidden=signedIn;
+  document.body.toggleAttribute('data-portal-signed-in',signedIn);
+  if(signedIn){entry.replaceChildren();window.adsnoopPublishing?.mount(main,auth,identity);}
+  else if(enabled&&auth)entry.innerHTML=`<div class="pw-actions">${button('Sign in to AdSnoop','signin','','')}${button('Create an account','signup')}</div>`;
+  else entry.innerHTML='<p role="status">AdSnoop sign-in is temporarily unavailable.</p>';
+  return;
+ }
  if(!enabled){main.innerHTML=empty('Your workspace is getting ready','Secure personal storage is being prepared. You can keep researching public advertisements.');return;}
  if(view==='publishing'&&!identity){main.innerHTML=`<h1>Business Portal</h1><p class="pw-intro">Sign in to AdSnoop, then connect your Facebook Pages and linked Instagram profiles through Meta.</p><div class="pw-actions">${button('Sign in to AdSnoop','signin','','')}${button('Create an account','signup')}</div>`;return;}
  if(!identity){main.innerHTML=`<p class="pw-eyebrow">Your free AdSnoop workspace</p><h1>Keep the ideas.<br>Make something great.</h1><p class="pw-intro">Great ads deserve a second look. Create your free AdSnoop workspace to save inspiration, organise competitors and pick up your research where you left off.</p><div class="pw-actions">${button('Create your free workspace','signup','','')}${button('Sign in','signin')}${link('Explore public ads','/paid-media')}</div>`;return;}

@@ -1,8 +1,9 @@
+import { randomBytes } from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
 import { consumeLoginState, unseal } from "@/lib/meta-token-store";
 import { graph } from "@/lib/organic";
 import {
-  destinations, publishingConfig, publishingCookie, publishingView, savePublishingConnection,
+  discoverDestinations, publishingConfig, publishingCookie, publishingPendingCookie, publishingView, stagePublishingConnection,
 } from "@/lib/meta-publishing";
 
 export const runtime = "nodejs";
@@ -11,6 +12,7 @@ export async function GET(request: NextRequest) {
   const config = publishingConfig();
   const params = request.nextUrl.searchParams;
   let outcome = "failed";
+  let pending = "";
   try {
     if (!config.ready) throw Error();
     const ticket = unseal<{ user: string; state: string }>(request.cookies.get(publishingCookie)?.value || "", publishingCookie);
@@ -29,8 +31,14 @@ export async function GET(request: NextRequest) {
         ...client, grant_type: "fb_exchange_token", fb_exchange_token: short.access_token,
       });
       if (typeof long.access_token !== "string" || !long.access_token) throw Error();
-      if (!(await destinations(long.access_token)).length) outcome = "no-destinations";
-      else if (await savePublishingConnection(ticket.user, long.access_token, startedAt)) outcome = "connected";
+      const discovery = await discoverDestinations(long.access_token);
+      if (!discovery.channels.length) outcome = discovery.issue || "no-destinations";
+      else {
+        const next = randomBytes(32).toString("base64url");
+        await stagePublishingConnection(next, ticket.user, long.access_token, startedAt);
+        pending = next;
+        outcome = "verify-account";
+      }
     }
   } catch {
     // OAuth details stay on the server. The previous connection remains available.
@@ -41,5 +49,8 @@ export async function GET(request: NextRequest) {
   response.headers.set("Cache-Control", "no-store");
   response.headers.set("Referrer-Policy", "no-referrer");
   response.cookies.set(publishingCookie, "", { path: "/api/publishing/callback", maxAge: 0 });
+  if (pending) response.cookies.set(publishingPendingCookie, pending, {
+    httpOnly: true, secure: config.origin.startsWith("https:"), sameSite: "lax", maxAge: 300, path: "/api/publishing",
+  });
   return response;
 }
