@@ -13,3 +13,58 @@ body[data-private-workspace]{margin:0;background:#fbfcff;color:var(--pw-navy);fo
 .pw-public-brand img{display:block;width:138px;height:auto}.pw-shell .pw-public-brand{display:none}
 body:not(.pw-shell) #pw-notice{left:22px}
 @media(max-width:900px){body:not(.pw-shell) .pw-top{padding-left:20px}body:not(.pw-shell) .pw-top>span{display:none}body:not(.pw-shell) #pw-notice{left:16px}}
+
+.wp-publishing [hidden] { display: none !important; }
+.wp-publishing .pw-empty { max-width: 48rem; padding: 24px; border-style: solid; border-color: var(--pw-line); text-align: left; }
+.wp-publishing .pw-empty .pw-actions { justify-content: flex-start; }
+.wp-publishing .pw-empty p { max-width: none; margin: 0 0 16px; }
+.wp-publishing-status { min-height: 24px; margin: 14px 0; }
+.wp-publishing-form { display: grid; gap: 16px; margin-top: 18px; }
+.wp-publishing-form label { display: grid; gap: 6px; font-size: 14px; font-weight: 650; }
+.wp-publishing-form small { display: inline; font-weight: 400; }
+.wp-publishing-form :is(input, textarea, select) {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #cdd5e3;
+  border-radius: 8px;
+  background: white;
+  color: var(--pw-navy);
+  font: inherit;
+  box-sizing: border-box;
+}
+.wp-publishing-form textarea { resize: vertical; }
+.wp-publishing-form .pw-button { justify-self: start; }
+.wp-publishing-history { padding: 0; list-style: none; }
+.wp-publishing-history li { border-top: 1px solid var(--pw-line); padding: 14px 0; }
+.wp-publishing-history p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0; }
+.wp-publishing-dialog {
+  width: min(32rem, calc(100% - 40px));
+  box-sizing: border-box;
+  padding: 24px;
+  border: 1px solid #d9dfeb;
+  border-radius: 14px;
+  color: var(--pw-navy);
+  background: white;
+}
+.wp-publishing-dialog::backdrop { background: rgb(1 4 13 / 72%); }
+.wp-publishing-dialog h2 { margin-top: 0; }
+.wp-publishing-preview { white-space: pre-wrap; overflow-wrap: anywhere; }
+.wp-publishing-media { overflow-wrap: anywhere; }
+
+.wp-publishing-profiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 10px;
+  padding: 0;
+  margin: 18px 0 0;
+  list-style: none;
+}
+.wp-publishing-profiles li {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--pw-line);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.wp-publishing-profiles small { color: var(--pw-muted); }
