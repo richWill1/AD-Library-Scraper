@@ -6,7 +6,7 @@ export const scopes = 'pages_show_list,pages_read_engagement,instagram_basic,ins
 export const cookie = 'adsnoop-organic-login';
 export const idPattern = /^\d{1,30}$/;
 
-export function organicConfig() {
+export function organicConfig(databaseUrl = process.env.META_DATABASE_URL) {
   const origin = process.env.META_SITE_URL || '';
   const appId = process.env.META_APP_ID || '';
   const secret = process.env.META_APP_SECRET || '';
@@ -16,7 +16,7 @@ export function organicConfig() {
     validOrigin = url.origin === origin && (url.protocol === 'https:' ||
       (process.env.NODE_ENV !== 'production' && origin === 'http://localhost:3000'));
   } catch {}
-  const ready = validOrigin && idPattern.test(appId) && !!secret && !!process.env.META_DATABASE_URL &&
+  const ready = validOrigin && idPattern.test(appId) && !!secret && !!databaseUrl &&
     /^[\da-f]{64}$/i.test(process.env.META_TOKEN_ENCRYPTION_KEY || '');
   return { ready, origin, appId, secret, callback: origin + '/api/organic/callback' };
 }
