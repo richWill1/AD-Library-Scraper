@@ -509,9 +509,7 @@ function startHTML(){
  else html+=POPULAR_FALLBACK.map((n,i)=>'<div class="bcard skel" style="--i:'+i+'"><span class="brandlogo lg" aria-hidden="true"><b>'+esc(n.split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase())+'</b></span><span><strong>'+esc(n)+'</strong><br><small></small></span></div>').join("");
  return html+'</div></div>';
 }
-// Paid Ads and Organic Instagram: the two views of one brand, directly under
-// the brand header. They are links to each view's own URL, so they work with
-// the address bar, back and forward, new tabs and the shared routing below.
+// These links keep each advertiser research view directly addressable.
 function renderBrandTabs(){
  const el=$("brandtabs");if(!el)return;
  const brand=selectedBrand(),current=area();
@@ -519,7 +517,10 @@ function renderBrandTabs(){
  el.hidden=!show;document.body.classList.toggle("has-brandtabs",show);
  if(!show){renderBrandGuide();return}
  const tab=(target,label,detail)=>{return '<a class="brandtab" data-workspace="'+target+'" href="'+esc(workspaces.brandPath(target,brand,target==="paid-media"?paidViews.get(brand.id)||"discover":"organic"))+'"><span>'+label+'</span><small>'+detail+'</small></a>'};
- const html=tab("paid-media","Paid Ads","Meta ads")+tab("organic-social","Organic Instagram","Posts");
+ const brandKey=workspaces.brandPath("paid-media",brand,"discover").split("/")[2];
+ const query=new URLSearchParams({q:state.identity?.website||brand.name,brand:brandKey});
+ const google='<a class="brandtab" data-workspace="google-ads" href="/google-ads?'+esc(query.toString())+'"><span>Google Ads</span><small>Transparency Center</small></a>';
+ const html=tab("paid-media","Paid Ads","Meta ads")+google+tab("organic-social","Organic Instagram","Posts");
  if(el.dataset.markup!==html){const focused=el.contains(document.activeElement)?document.activeElement.dataset.workspace:"";el.innerHTML=html;el.dataset.markup=html;if(focused)el.querySelector('[data-workspace="'+focused+'"]')?.focus()}
  for(const link of el.querySelectorAll("a")){if(link.dataset.workspace===current)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current")}
  renderBrandGuide();
@@ -2531,9 +2532,9 @@ if(TRACKER)syncTrackerSection();
 if(!TRACKER&&workspaces.read().id)void applyRoute();
 else{workspaces.refreshNav();renderCards();if(area()==="organic-social")feedback("Search for a brand to find its Instagram account.");}
 if(TRACKER&&(!tracker().brands.length||!activeBrand()?.competitors.length))trkFocus();
-if(!TRACKER&&area()!=="organic-social")health();
+if(!TRACKER&&!["organic-social","google-ads"].includes(area()))health();
 // Deep links from other pages: /?page=PAGE_ID&name=Brand or /?q=brand
-{const p=new URLSearchParams(location.search),pg=p.get("page")||"",nm=(p.get("name")||"").slice(0,120),q=(p.get("q")||"").slice(0,120);
+if(area()!=="google-ads"){const p=new URLSearchParams(location.search),pg=p.get("page")||"",nm=(p.get("name")||"").slice(0,120),q=(p.get("q")||"").slice(0,120);
  if(/^\d{1,30}$/.test(pg)){state.brand=nm;state.page=pg;state.query=nm||pg;state.choices.set(pg,{id:pg,name:nm||"Advertiser",count:0});if(nm)rememberPageId(nm,pg);saveBrand();routeTo(workspaces.brandPath("paid-media",selectedBrand(),"discover"),true);void runSearch(nm||pg,pg);setTimeout(()=>$("cards")?.scrollIntoView({behavior:"smooth"}),300)
   // From the Chrome extension: "Pin as a competitor" (do=pin) pins once sign-in has been checked.
   if(p.get("do")==="pin"){let n=0;const go=()=>{if(typeof auth!=="undefined"&&auth.checking&&n++<40){setTimeout(go,250);return}if(state.page===pg&&!isFollowed(pg))toggleFollow()};setTimeout(go,600)}}

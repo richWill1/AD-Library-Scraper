@@ -5,7 +5,7 @@
     ['products', 'Products'], ['shops', 'Shops and sellers'],
     ['creators', 'Creators and affiliates'], ['videos', 'Shoppable videos'], ['trends', 'Trends'], ['briefs', 'Creative briefs']
   ]);
-  const labels = {home:'Home', 'paid-media':'Paid Media', 'organic-social':'Organic Social', 'tiktok-shop':'TikTok Shop', 'my-competitors':'My Competitors'};
+  const labels = {home:'Home', 'paid-media':'Paid Media', 'google-ads':'Google Ads', 'organic-social':'Organic Social', 'tiktok-shop':'TikTok Shop', 'my-competitors':'My Competitors'};
   function read(path = location.pathname) {
     const [first, brand, platform, subsection] = path.split('/').slice(1);
     const area = first === 'tracker' ? 'my-competitors' : Object.hasOwn(labels, first) ? first : 'home';
@@ -13,7 +13,7 @@
     const view = area === 'paid-media' ? (Object.hasOwn(paid, subsection || platform) ? paid[subsection || platform] : 'discover')
       : area === 'organic-social' && id ? 'organic'
       : area === 'my-competitors' ? 'tracker' : 'discover';
-    return {area, id, view, platform: area === 'paid-media' ? 'meta' : area === 'organic-social' ? platform || 'instagram' : area === 'tiktok-shop' ? 'tiktok_shop' : undefined,
+    return {area, id, view, platform: area === 'paid-media' ? 'meta' : area === 'google-ads' ? 'google' : area === 'organic-social' ? platform || 'instagram' : area === 'tiktok-shop' ? 'tiktok_shop' : undefined,
       subsection: area === 'tiktok-shop' ? (commerce.has(brand) ? brand : 'overview') : area === 'my-competitors' ? brand || 'overview' : (subsection || (view === 'intel' ? 'overview' : view === 'discover' && id ? 'ads' : view === 'saved' ? 'saved' : 'overview'))};
   }
   function brandPath(area, identity, view) {

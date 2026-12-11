@@ -18,6 +18,10 @@ The advertiser workspace supports top UK reach, available impression-range lower
 
 Cards show platforms, UK reach when available, start date, elapsed days, target locations, ages and an explicitly editorial funnel estimate. Reach can be unavailable and must not be summed as unique people across ads. The API supplies an official snapshot link rather than a direct playable file. Our server uses the private token with that official snapshot and the owned Render browser collector returns validated image/video CDN URLs. Media formats come from Meta format filters and observed previews; unmatched ads remain unclassified. Sample images are labelled website references, not ad thumbnails. Sample running times are frozen at 8 October 2026. Saved IDs and following persist on this browser only.
 
+## Google Ads Transparency Center
+
+The Google Ads tab at `/google-ads` opens Google's own UK Transparency Center. A website search opens Google's results for that domain. Advertiser tabs carry the linked website into the Google tab when available. Google documents direct API access for ads served in the EEA. Its public UK search is available through the Transparency Center website.
+
 ## Health
 
 GET /api/health reports application health separately from the Meta connection. It probes the actual Ad Library endpoint (one ID, no ad copy), shares concurrent checks and caches observations for two minutes per server instance. Successful searches also update the observation. Credential presence alone is never reported as a verified connection. Expired, rejected, access-denied and unavailable states have distinct safe messages. No raw Meta error, token or account ID is exposed. Known token and data-access expiry are tracked; the earlier date governs the seven-day renewal warning. The dashboard shows this warning when opened. This is not a scheduled email alert or automatic renewal.

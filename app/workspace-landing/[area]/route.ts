@@ -7,6 +7,11 @@ const pages = {
     description: 'Research UK Meta advertisers. Browse active and archived ads, compare creative formats and analyse the messaging brands use.',
     heading: 'Paid Media Intelligence',
   },
+  'google-ads': {
+    title: 'Google Ads',
+    description: "Research UK ads through Google's Ads Transparency Center.",
+    heading: 'Google Ads',
+  },
   'organic-social': {
     title: 'Organic Social Intelligence for Instagram',
     description: 'Explore public Instagram posts from eligible professional accounts. Review posting frequency, content formats and visible likes and comments.',
