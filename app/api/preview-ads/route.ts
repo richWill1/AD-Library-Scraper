@@ -4,7 +4,7 @@ export const runtime='nodejs';
 export async function GET(req:NextRequest){
  if(process.env.RENDER_SERVICE_ID==='srv-dc8rlcjrjlhs73fc6fpg'||process.env.META_ACCESS_TOKEN?.trim())return NextResponse.json({error:'This route is for the credential-free preview.'},{status:404});
   const url=new URL('/api/ads','https://adsnoop-web.onrender.com');
-  for(const key of ['q','page','after','coverage','discover','status']){
+  for(const key of ['q','page','after','coverage','discover','status','matrix']){
    const v=req.nextUrl.searchParams.get(key);if(v!==null)url.searchParams.set(key,v);
   }
   try{

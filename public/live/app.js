@@ -1184,7 +1184,7 @@ function trackerHTML(){
  const note=auth.signedIn?'<div class="trk-note"><span aria-hidden="true">✓</span><span>Saved to your account'+(account.user&&account.user.email?' ('+esc(account.user.email)+')':'')+'. Your brands follow you to any device.</span></div>':'<div class="trk-note"><span aria-hidden="true">🔒</span><span><b>Preview:</b> your brands are saved on this device. Sign-in with email or Google is on the way, and this setup will move into your account.</span></div>';
  if(!t.brands.length||trk.mode==="add")return '<div class="trk">'+(t.brands.length?switcherHTML(t):'')+onboardBrandHTML(t)+note+'</div>';
  const changing=["changebrand","changecomp","addcomp"].includes(trk.mode);
- const body=changing&&!active.competitors.length?trackerPickerHTML(active):trk.mode==="edit"||!active.competitors.length?editorHTML(active):compareHTML();
+ const body=changing&&!active.competitors.length?trackerPickerHTML(active):trk.mode==="edit"||(!active.competitors.length&&cmp.tab!=="messaging")?editorHTML(active):compareHTML();
  const undo=trk.removed?.brandId===active.id?'<div class="trk-undo" role="status"><span>'+esc(trk.removed.competitor.name)+' removed from your competitors.</span><button type="button" data-tk="undo">Undo</button></div>':'';
  return '<div class="trk">'+switcherHTML(t)+undo+body+note+'</div>';
 }
@@ -1216,7 +1216,7 @@ function editorHTML(b){
  return '<section class="trk-on"><p class="trk-step">'+(n?'Edit competitors':'Step 2 of 2')+'</p><h3>Who are '+esc(b.name)+'’s competitors?</h3><p class="intel-sub">Pick up to '+COMP_MAX+'. Search a brand, or a product or service you both sell (e.g. “blinds”) to see the advertisers with the most UK reach.</p>'+
   '<div class="trk-chosen">'+b.competitors.map(c=>'<span class="trk-chip">'+logoHTML(c.id,c.name,"")+esc(c.name)+'<button type="button" data-tk="changecomp" data-id="'+esc(c.id)+'" aria-label="Change competitor '+esc(c.name)+'">Change</button><button data-tk="rm" data-id="'+esc(c.id)+'" aria-label="Remove '+esc(c.name)+'">×</button></span>').join("")+Array.from({length:COMP_MAX-n},()=>'<span class="trk-chip empty">Empty slot</span>').join("")+'</div>'+
   (n<COMP_MAX?trkSearchBoxHTML('trkCompQ','Competitor name, website or product (e.g. blinds)','Search competitors'):'<p class="intel-sub">All '+COMP_MAX+' slots are full. Use Change on a competitor card to replace it directly.</p>')+
-  '<div class="trk-foot">'+(n?'<button class="pill" data-tk="done">See the comparison →</button>':'')+(tracker().brands.length>1?'<button class="ghost danger" data-tk="delbrand" data-id="'+esc(b.id)+'">Stop tracking '+esc(b.name)+'</button>':'')+'</div></section>';
+  '<div class="trk-foot">'+(n?'<button class="pill" data-tk="done">See the comparison →</button>':'<a class="ghost" href="/my-competitors/messaging">View messaging matrix →</a>')+(tracker().brands.length>1?'<button class="ghost danger" data-tk="delbrand" data-id="'+esc(b.id)+'">Stop tracking '+esc(b.name)+'</button>':'')+'</div></section>';
 }
 function trkResultHTML(list,kind,b){
  if(!list.length)return '<p class="intel-sub">No advertisers found. Try the brand’s website or a different word.</p>';
@@ -1693,6 +1693,50 @@ document.addEventListener('click',e=>{
  else void loadAdHistory(action.dataset.historyAction==='more');
 });
 
+let matrix=null;
+async function loadMatrix(view){
+ if(view.loading)return;
+ view.loading=true;
+ view.error='';
+ try{
+  const params=new URLSearchParams({page:view.page,coverage:view.coverage,status:'ACTIVE',matrix:'1'});
+  if(view.cursor)params.set('after',view.cursor);
+  const data=await request('/api/ads?'+params,'GET',null,AbortSignal.timeout(30000));
+  if(matrix!==view)return;
+  for(const ad of data.ads)if(ad.pageId===view.page&&!view.ads.has(ad.id))view.ads.set(ad.id,ad);
+  if(view.cursor)view.visited.add(view.cursor);
+  view.cursor=data.nextCursor||'';
+  if(view.cursor&&view.visited.has(view.cursor)){view.cursor='';view.error='Meta repeated a results page. Refresh to check for more ads.';}
+ }catch(e){view.error=e.message||'Could not load the ads.';}
+ finally{view.loading=false;if(matrix===view&&TRACKER&&cmp.tab==='messaging')renderCards();}
+}
+function matrixHTML(cols,selected){
+ const owner=cols[0].id;
+ const page=selected||(matrix?.owner===owner&&cols.some(c=>c.id===matrix.page)?matrix.page:owner);
+ if(!matrix||matrix.page!==page||matrix.owner!==owner||matrix.coverage!==state.coverage){
+  matrix={owner,page,coverage:state.coverage,ads:new Map(),visited:new Set(),cursor:'',loading:false,error:''};
+  void loadMatrix(matrix);
+ }
+ const {ads,cursor,loading,error}=matrix;
+ const options=cols.map(c=>'<option value="'+esc(c.id)+'"'+(c.id===page?' selected':'')+'>'+esc(c.name)+'</option>').join('');
+ const cell=values=>values?.length?values.map(value=>'<p>'+esc(value)+'</p>').join(''):'<span class="intel-sub">Not supplied</span>';
+ const rows=Array.from(ads.values(),a=>'<tr><td>'+cell(a.primary)+'</td><td>'+cell(a.headline)+'</td><td>'+cell(a.description)+'</td><td><a href="'+esc(metaUrl(a.id))+'" target="_blank" rel="noopener noreferrer">View ad ↗</a></td></tr>').join('');
+ return '<section class="ad-history copy-matrix"><h3>Messaging matrix</h3><p class="intel-sub">One row per active ad. Where Meta supplies several versions of a field, each is listed in the same cell.</p><div class="history-controls"><label>Advertiser <select id="matrixBrand">'+options+'</select></label></div>'+
+  (rows?'<div class="matrix-scroll" tabindex="0" role="region" aria-label="Ad copy by field"><table><thead><tr><th>Primary text</th><th>Headline</th><th>Description</th><th>Ad example</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'')+
+  '<p role="status">'+(loading?'Loading active ads…':ads.size?ads.size+' active ad'+(ads.size===1?'':'s')+' loaded':error?'':'No active ads returned for this advertiser in the selected region.')+'</p>'+
+  (error?'<p role="alert">'+esc(error)+'</p>':'')+((cursor||error)&&!loading?'<button type="button" class="ghost" data-matrix-more>'+ (error?'Try again':'Load more ads')+'</button>':'')+'</section>';
+}
+document.addEventListener('change',e=>{
+ if(TRACKER&&e.target.id==='matrixBrand'){matrixHTML(compareBrands(),e.target.value);renderCards();}
+});
+document.addEventListener('click',e=>{
+ if(TRACKER&&matrix&&e.target.closest('[data-matrix-more]')){
+  if(matrix.visited.size&&!matrix.cursor&&matrix.error)matrix=null;
+  if(matrix)void loadMatrix(matrix);
+  renderCards();
+ }
+});
+
 function compareHTML(){
  const brands=compareBrands(),mine=myBrand();
  if(!brands.length)return '<div class="cmp-empty"><h3>Compare your brand with your competitors</h3><p><a href="/tracker">Set up My competitors →</a></p></div>';
@@ -1701,7 +1745,7 @@ function compareHTML(){
  const cols=brands.map(b=>{const c={...b,d:cmp.data.get(b.id)};c.b=bench(c);return c});
  {let k=0;cmp.colors=new Map(cols.map(c=>[c.id,c.mine?"#0071e3":BRAND_PAL[k++%BRAND_PAL.length]]))}
  const hint=!mine?'<p class="cmp-hint">Add your brand in <a href="/tracker">My competitors</a> to unlock the Opportunity Radar.</p>':'';
- const pane=cmp.tab==="history"?adHistoryHTML(cols):cmp.tab==="remix"?remixTabHTML(cols):cmp.tab==="mix"?mixHTML(cols):cmp.tab==="activity"?activityHTML(cols):cmp.tab==="messaging"?messagingCmpHTML(cols):overviewHTML(cols);
+ const pane=cmp.tab==="history"?adHistoryHTML(cols):cmp.tab==="remix"?remixTabHTML(cols):cmp.tab==="mix"?mixHTML(cols):cmp.tab==="activity"?activityHTML(cols):cmp.tab==="messaging"?(TRACKER?matrixHTML(cols):"")+messagingCmpHTML(cols):overviewHTML(cols);
  const when=cols.map(c=>c.b&&c.b.generatedAt).filter(Boolean).sort()[0];
  const anim=cmp.anim;cmp.anim=false;
  return '<div class="cmp-wrap cmp2">'+hint+brandStrip(cols)+trackerPickerHTML(activeBrand())+tabsHTML()+'<div class="cmp-pane'+(anim?' in':'')+'" role="tabpanel">'+pane+'</div><div class="cmp-foot"><button class="ghost" data-action="cmpreload">Refresh</button><span class="intel-sub">All accessible active '+(state.coverage==="GB"?"UK":"UK + EU")+' ads per brand from Meta’s Ad Library'+(when?', collected '+new Date(when).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):'')+'. Activity and format signals aren’t measures of performance.</span></div></div>';
@@ -2476,7 +2520,7 @@ document.addEventListener("click",e=>{
  if(action==="follow")toggleFollow();
  if(action==="mybrand")toggleMine();
  if(action==="unpin")unpin(b.dataset.id);
- if(action==="cmpreload"){cmp.data.clear();loadCompare(true)}
+ if(action==="cmpreload"){if(TRACKER&&cmp.tab==="messaging")matrix=null;cmp.data.clear();loadCompare(true)}
  if(action==="cmptab"){const t=b.dataset.tab;if(t&&t!==cmp.tab){if(TRACKER)routeTo(t==="overview"?"/my-competitors":"/my-competitors/"+t);cmp.tab=t;cmp.anim=true;state.view=TRACKER?"tracker":"compare";renderCards();document.querySelector(".cmp-tabs")?.scrollIntoView({block:"nearest",behavior:"smooth"})}}
  if(action==="cmpmode"){cmp.mode=b.dataset.mode==="count"?"count":"share";renderCards()}
  if(action==="cmpsort"){const k=b.dataset.sort;cmp.sort=cmp.sort===k?"":k;renderCards()}
