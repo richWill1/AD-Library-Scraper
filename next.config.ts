@@ -34,6 +34,12 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
+      // Private studio assets must not be served from a stale browser/CDN cache.
+      ...["content-studio.js","content-studio-radar.js","content-studio.css"].flatMap(file => [
+        { source: `/studio-assets/:version(v[0-9]+)/${file}`, headers: [{ key: "Cache-Control", value: "private, no-store, max-age=0, must-revalidate" }, { key: "X-Robots-Tag", value: "noindex" }] },
+        { source: `/live/${file}`, headers: [{ key: "Cache-Control", value: "private, no-store, max-age=0, must-revalidate" }] },
+      ]),
+      { source: "/workspace/content-studio", headers: [{ key: "Cache-Control", value: "private, no-store, max-age=0, must-revalidate" }] },
       // Insights pages are rebuilt on every deploy; let browsers and the CDN
       // reuse them briefly. Versioned assets can be cached for a long time.
       {
@@ -68,6 +74,8 @@ const nextConfig: NextConfig = {
   async rewrites() {
     // The AdSnoop research app is the homepage.
     const home = [
+      // Versioned studio asset paths also defeat caches that ignore query strings.
+      ...["content-studio.js","content-studio-radar.js","content-studio.css"].map(file => ({ source: `/studio-assets/:version(v[0-9]+)/${file}`, destination: `/live/${file}` })),
       ...Object.entries(livePages).map(([source, file]) => ({
         source,
         // Pages with live data get the latest snapshot rendered into the HTML.
