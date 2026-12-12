@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(id);
 const v=$('source'), c=$('canvas'), ctx=c.getContext('2d'), logo=new Image();
 logo.src='/brand/adsnoop-wordmark-dark.svg';
-let needsTrimReview=false;
+let needsTrimReview=false,importRequest=null;
 let url='', output='', busy=false, allowed=false, cancelled=false, audioCtx, audioSource, raf=0, authEpoch=0;
 const status=s=>{$('status').textContent=s;};
 const fit=()=>$('fit').value;
@@ -44,7 +44,7 @@ function controls(){
  $('preview').disabled=!ready||busy;
  $('export').disabled=!ready||busy||!$('rights').checked||!$('caption').value.trim()||(needsTrimReview&&!$('trim-confirm').checked);
  for(const id of ['clip','caption','ideas','start','end','fit','audio','rights','caption-size','caption-weight','zoom','pan-x','pan-y','branding','source-link','post-copy','scrub','set-in','set-out','trim-confirm'])$(id).disabled=busy;
- $('cancel').hidden=!busy;$('progress').hidden=!busy;
+ $('import-video').disabled=busy||!allowed||!!importRequest;$('import-url').disabled=busy||!allowed||!!importRequest;$('cancel').hidden=!busy;$('progress').hidden=!busy;
 }
 function clearOutput(){if(output)URL.revokeObjectURL(output);output='';$('download').hidden=true;$('download').removeAttribute('href');}
 function resetCut(){needsTrimReview=false;$('trim-confirm').checked=false;$('trim-confirm-row').hidden=true;$('scrub-tools').hidden=true;$('cut-title').textContent='Recommended cut';$('cut-note').textContent='Upload a short reaction to use the full clip.';}
@@ -60,9 +60,26 @@ function seek(t){if(Math.abs(v.currentTime-t)<.01&&v.readyState>=2)return Promis
  const ok=()=>finish(),fail=()=>finish(Error('This video cannot be decoded.'));
  v.addEventListener('seeked',ok);v.addEventListener('error',fail);v.currentTime=t;
  });}
-$('clip').onchange=()=>{if(busy)return;resetCut();const file=$('clip').files?.[0];$('file-label').textContent=file?file.name+' · '+(file.size/1024/1024).toFixed(1)+' MB':'';clearOutput();v.pause();if(url)URL.revokeObjectURL(url);url='';$('rights').checked=false;v.removeAttribute('src');v.load();
+$('clip').onchange=()=>{if(busy)return;if(importRequest){importRequest.abort();importRequest=null;}resetCut();const file=$('clip').files?.[0];$('file-label').textContent=file?file.name+' · '+(file.size/1024/1024).toFixed(1)+' MB':'';clearOutput();v.pause();if(url)URL.revokeObjectURL(url);url='';$('rights').checked=false;v.removeAttribute('src');v.load();
  if(!file){paint();controls();return;}if(file.size>100*1024*1024){status('Choose a video smaller than 100 MB.');$('clip').value='';$('file-label').textContent='';controls();paint();return;}
  url=URL.createObjectURL(file);v.src=url;v.load();status('Opening clip…');controls();};
+
+function videoImportUrl(value){const u=new URL(value);const host=u.hostname.toLowerCase();if(u.protocol!=='https:'||u.username||u.password||u.port||!host.includes('.')||/^[\d.]+$/.test(host)||host.endsWith('.local')||host.endsWith('.localhost'))throw Error('Use a public HTTPS video file URL.');if(host==='tenor.com'||host.endsWith('.tenor.com'))throw Error('Tenor clips are reference-only for AdSnoop. Use footage cleared for your intended use.');if(!/\.(mp4|webm)$/i.test(u.pathname))throw Error('This is a page link rather than a direct MP4 or WebM file.');return u;}
+$('import-video').onclick=async()=>{if(!allowed||busy||importRequest)return;const msg=$('import-status');let controller;
+try{const u=videoImportUrl($('import-url').value.trim());if(!confirm('Import this video? Only continue if you have permission or a valid legal basis to reuse the footage. This replaces any currently loaded clip.'))return;
+ const epoch=authEpoch;controller=new AbortController();importRequest=controller;$('import-video').disabled=true;$('import-url').disabled=true;msg.textContent='Importing video…';const timer=setTimeout(()=>controller.abort(),30000);
+ try{const res=await fetch(u.href,{mode:'cors',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal});
+ if(!res.ok)throw Error('Could not retrieve the video ('+res.status+').');
+ const mime=(res.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();if(!['video/mp4','video/webm','application/octet-stream'].includes(mime))throw Error('The URL did not return a supported video file.');
+ const limit=100*1024*1024;if(Number(res.headers.get('content-length'))>limit)throw Error('The video exceeds 100 MB.');
+ const reader=res.body?.getReader();if(!reader)throw Error('Streaming download unavailable. Upload your video file instead.');
+ let bytes=0;const chunks=[];for(;;){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>limit){await reader.cancel();throw Error('The video exceeds 100 MB.');}chunks.push(value);}
+ if(!bytes)throw Error('The video is empty.');if(epoch!==authEpoch||!allowed||controller.signal.aborted||busy)return;
+ const ext=u.pathname.toLowerCase().endsWith('.webm')?'webm':'mp4';const file=new File(chunks,'imported-reaction.'+ext,{type:'video/'+ext});const dt=new DataTransfer();dt.items.add(file);importRequest=null;$('clip').files=dt.files;$('clip').dispatchEvent(new Event('change'));msg.textContent='Video imported. Preview it and confirm reuse rights before export.';
+ }finally{clearTimeout(timer);}
+}catch(e){if(allowed&&(!controller||importRequest===controller))msg.textContent=e.name==='AbortError'?'Import cancelled or timed out.':e instanceof TypeError?'The host may block browser downloads or redirects. Upload an authorised local copy instead.':e.message||'Import failed.';}
+finally{if(!controller||importRequest===controller){importRequest=null;$('import-video').disabled=busy||!allowed;$('import-url').disabled=busy||!allowed;}}};
+window.addEventListener('studio:locked',()=>{importRequest?.abort();importRequest=null;$('import-url').value='';$('import-status').textContent='Use a direct file URL from footage you have permission to reuse.';});
 const zone=$('drop-zone');
 for(const event of ['dragenter','dragover'])zone.addEventListener(event,e=>{e.preventDefault();if(!busy&&allowed)zone.classList.add('dragging');});
 for(const event of ['dragleave','drop'])zone.addEventListener(event,e=>{e.preventDefault();zone.classList.remove('dragging');});
