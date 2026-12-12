@@ -37,13 +37,16 @@ function paint(){
 function loop(){cancelAnimationFrame(raf);paint();if(!v.paused&&!v.ended)raf=requestAnimationFrame(loop);}
 function controls(){
  const ready=allowed&&!!url&&Number.isFinite(v.duration)&&v.duration>0;
+ $('clip-duration').textContent=ready?v.duration.toFixed(1)+' sec · '+v.videoWidth+' × '+v.videoHeight:'No video loaded';
+ document.querySelectorAll('[data-fit]').forEach(b=>b.disabled=busy);
+ document.querySelectorAll('[data-tab],#new-meme,#caption-ideas,#back-discover').forEach(b=>b.disabled=busy);
  $('preview').disabled=!ready||busy;
  $('export').disabled=!ready||busy||!$('rights').checked||!$('caption').value.trim();
  for(const id of ['clip','caption','ideas','start','end','fit','audio','rights','caption-size','caption-weight','zoom','pan-x','pan-y','branding','source-link','post-copy'])$(id).disabled=busy;
  $('cancel').hidden=!busy;$('progress').hidden=!busy;
 }
 function clearOutput(){if(output)URL.revokeObjectURL(output);output='';$('download').hidden=true;$('download').removeAttribute('href');}
-function clearClip(){v.pause();if(url)URL.revokeObjectURL(url);url='';v.removeAttribute('src');v.load();$('clip').value='';$('rights').checked=false;clearOutput();paint();controls();}
+function clearClip(){v.pause();if(url)URL.revokeObjectURL(url);url='';v.removeAttribute('src');v.load();$('clip').value='';$('file-label').textContent='';$('rights').checked=false;clearOutput();paint();controls();}
 function trim(){
  const start=Number($('start').value),end=Number($('end').value);
  if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||end<=start||end>v.duration+.001||end-start>30)throw Error('Choose a valid clip between 0 and 30 seconds, within the video duration.');
@@ -55,9 +58,13 @@ function seek(t){if(Math.abs(v.currentTime-t)<.01&&v.readyState>=2)return Promis
  const ok=()=>finish(),fail=()=>finish(Error('This video cannot be decoded.'));
  v.addEventListener('seeked',ok);v.addEventListener('error',fail);v.currentTime=t;
  });}
-$('clip').onchange=()=>{const file=$('clip').files?.[0];clearOutput();v.pause();if(url)URL.revokeObjectURL(url);url='';$('rights').checked=false;v.removeAttribute('src');v.load();
- if(!file){paint();controls();return;}if(file.size>100*1024*1024){status('Choose a video smaller than 100 MB.');$('clip').value='';controls();paint();return;}
+$('clip').onchange=()=>{if(busy)return;const file=$('clip').files?.[0];$('file-label').textContent=file?file.name+' · '+(file.size/1024/1024).toFixed(1)+' MB':'';clearOutput();v.pause();if(url)URL.revokeObjectURL(url);url='';$('rights').checked=false;v.removeAttribute('src');v.load();
+ if(!file){paint();controls();return;}if(file.size>100*1024*1024){status('Choose a video smaller than 100 MB.');$('clip').value='';$('file-label').textContent='';controls();paint();return;}
  url=URL.createObjectURL(file);v.src=url;v.load();status('Opening clip…');controls();};
+const zone=$('drop-zone');
+for(const event of ['dragenter','dragover'])zone.addEventListener(event,e=>{e.preventDefault();if(!busy&&allowed)zone.classList.add('dragging');});
+for(const event of ['dragleave','drop'])zone.addEventListener(event,e=>{e.preventDefault();zone.classList.remove('dragging');});
+zone.addEventListener('drop',e=>{if(busy||!allowed)return;const f=e.dataTransfer?.files?.[0];if(!f)return;if(f.type&&!f.type.startsWith('video/')){status('Choose a video file.');return;}try{const dt=new DataTransfer();dt.items.add(f);$('clip').files=dt.files;$('clip').dispatchEvent(new Event('change'));}catch{status('Drag and drop is unavailable in this browser. Click to choose a clip.');}});
 v.onloadedmetadata=()=>{$('start').value='0';$('end').value=String(Math.min(8,v.duration));$('end').max=String(v.duration);$('start').max=String(v.duration);controls();status('Clip ready. Choose a caption and trim.');};
 v.onloadeddata=paint;v.onseeked=paint;v.onerror=()=>{if(url&&!busy){status('This browser could not open the source video. Try H.264 MP4.');clearClip();}};
 logo.onload=paint;
