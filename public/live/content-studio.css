@@ -131,3 +131,5 @@ body{background:var(--paper);color:var(--ink);font-family:Inter,-apple-system,Bl
  .layout-choices button{font-size:11px}
  .studio-main{padding-left:10px;padding-right:10px}
 }
+
+.ai-controls{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}.ai-studio #ai-generate{min-height:44px;white-space:normal;margin:4px 0 8px}@media(max-width:760px){.ai-controls{grid-template-columns:minmax(0,1fr)}.ai-studio #ai-generate{width:100%;font-size:15px}.clip-picker>summary{min-height:44px;display:list-item;padding:12px 0}}
