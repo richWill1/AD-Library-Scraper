@@ -168,25 +168,139 @@ const filmScenes=[
     "reviewed": "2026-12-12"
   }
 ];
+const cafeScenes=[
+  {
+    "reaction": 2,
+    "type": "panic",
+    "title": "The Office",
+    "url": "https://clip.cafe/the-office-2005/hi-mi-no-god/",
+    "description": "Michael's alarmed refusal; isolate his reaction after the greeting.",
+    "caption": "When someone edits your perfectly optimised campaign.",
+    "provider": "Clip.Cafe",
+    "cut": "review",
+    "evidence": "indexed scene transcript/title"
+  },
+  {
+    "reaction": 1,
+    "type": "waiting",
+    "title": "Titanic",
+    "url": "https://clip.cafe/titanic-1997/tell-us-rose/",
+    "description": "Find Rose's remark about the decades that have passed; end after her reaction.",
+    "caption": "Waiting for the client to approve the creative.",
+    "provider": "Clip.Cafe",
+    "cut": "review",
+    "evidence": "indexed scene transcript/title"
+  },
+  {
+    "reaction": 3,
+    "type": "confidence",
+    "title": "The Wolf of Wall Street",
+    "url": "https://clip.cafe/the-wolf-of-wall-street-2013/you-gotta-stay-relax/",
+    "description": "Use the moment the experienced broker dismisses the other man's numbers as too low.",
+    "caption": "When the client sees 5x ROAS and asks for 10x.",
+    "provider": "Clip.Cafe",
+    "cut": "review",
+    "evidence": "indexed scene transcript/title"
+  },
+  {
+    "reaction": 5,
+    "type": "frustration",
+    "title": "The Green Mile",
+    "url": "https://clip.cafe/the-green-mile-1999/im-tired-boss-s1/",
+    "description": "Focus on John's exhausted opening response, not the longer emotional monologue.",
+    "caption": "Me explaining attribution for the fifth time.",
+    "provider": "Clip.Cafe",
+    "cut": "review",
+    "evidence": "indexed scene transcript/title"
+  },
+  {
+    "reaction": 8,
+    "type": "confidence",
+    "title": "Anchorman",
+    "url": "https://clip.cafe/anchorman-the-legend-of-ron-burgundy-2004/im-very-happy-you/",
+    "description": "Find Ron's boast about his importance in the conversation.",
+    "caption": "Me after one campaign finally exits the learning phase.",
+    "provider": "Clip.Cafe",
+    "cut": "review",
+    "evidence": "indexed scene transcript/title"
+  },
+  {
+    "reaction": -1,
+    "type": "frustration",
+    "title": "The IT Crowd",
+    "url": "https://clip.cafe/the-it-crowd-20062013/hello-i-t-have-tried-turning-off-on-again/",
+    "description": "Keep Roy's familiar troubleshooting question.",
+    "caption": "Every Google Ads support call when performance drops.",
+    "provider": "Clip.Cafe",
+    "cut": "review",
+    "evidence": "indexed scene transcript/title"
+  },
+  {
+    "reaction": -1,
+    "type": "frustration",
+    "title": "The Devil Wears Prada",
+    "url": "https://clip.cafe/the-devil-wears-prada-2006/thats-all-s30/",
+    "description": "Miranda's dismissal; transcript locates the line at 1.000–2.292s. Review the complete three-second clip.",
+    "caption": "When the client asks for six concepts by tomorrow.",
+    "duration": 3,
+    "provider": "Clip.Cafe",
+    "cut": "review",
+    "evidence": "indexed scene transcript/title"
+  },
+  {
+    "reaction": 0,
+    "type": "confusion",
+    "title": "The Office — no idea",
+    "url": "https://clip.cafe/the-office-2005/has-been-on-the-entire-time/",
+    "description": "Find the speaker's admission that they have no idea; cut around that response.",
+    "caption": "Me trying to reconcile Google and Meta revenue.",
+    "provider": "Clip.Cafe",
+    "cut": "review",
+    "evidence": "indexed scene transcript/title"
+  },
+  {
+    "reaction": 6,
+    "type": "confusion",
+    "title": "The Office — what is happening?",
+    "url": "https://clip.cafe/the-office-2005/good-game-meredith/",
+    "description": "Find the bewildered question about what is happening in the room.",
+    "caption": "Me checking the search terms after a broad match test.",
+    "provider": "Clip.Cafe",
+    "cut": "review",
+    "evidence": "indexed scene transcript/title"
+  },
+  {
+    "reaction": 4,
+    "type": "frustration",
+    "title": "The Green Mile — exhausted",
+    "url": "https://clip.cafe/the-green-mile-1999/awful-tired-now-boss/",
+    "description": "Isolate the exhausted response.",
+    "caption": "Me after the fifth urgent request on Friday.",
+    "provider": "Clip.Cafe",
+    "cut": "review",
+    "evidence": "indexed scene transcript/title"
+  }
+];
+const allFilmScenes=[...cafeScenes,...filmScenes];
 function sourceSafe(url){try{const u=new URL(url);return u.protocol==='https:'&&['tenor.com','www.tenor.com','www.pexels.com','pexels.com','clip.cafe','www.clip.cafe','pixabay.com','www.pixabay.com','commons.wikimedia.org'].includes(u.hostname);}catch{return false;}}
 function saveSource(s){const old=get('sources',[]);if(!old.some(x=>x.url===s.url))save('sources',[...old,s].slice(-100));savedSources();}
 function useSource(s,caption){if(!sourceSafe(s.url))return;if($('clip').disabled)throw Error('Finish the current export first.');if($('clip').files?.length&&$('source-link').value!==s.url){if(!confirm('Switch to this scene reference? Your currently loaded clip will be removed.'))return;$('clip').value='';$('clip').dispatchEvent(new Event('change'));}$('source-link').value=s.url;const copy=caption||s.caption||currentIdea?.caption||$('caption').value;$('caption').value=copy;$('post-copy').value=copy+' 👀 #AdSnoop';$('caption').dispatchEvent(new Event('input'));tab('editor');$('status').textContent='Upload footage you have permission to reuse.';}
 function savedSources(){const h=$('saved-sources');h.replaceChildren();const sources=get('sources',[]).filter(s=>sourceSafe(s.url));if(!sources.length)h.append(el('p','Save your favourite examples here.'));for(const s of sources){const a=card();a.append(el('h3',s.title));if(s.caption)a.append(el('p',s.caption));a.append(link('Watch saved reference ↗',s.url),btn('Use example',()=>useSource(s)),btn('Remove',()=>{save('sources',get('sources',[]).filter(x=>x.url!==s.url));savedSources();}));h.append(a);}}
 let onlySaved=false;
 const glyph={panic:'!',confusion:'?',waiting:'…',confidence:'↗',frustration:'×',celebration:'✳'};
-function cutInfo(s){const n=el('div');n.className='reaction-cut';n.append(el('strong',s.duration.toFixed(1)+'s · Full reaction'),el('small',s.duration<2.5?'Very short — allow enough reading time; consider a longer licensed version.':'Use the whole matching clip. No extra trimming needed.'),el('small','Source description and duration checked; preview before using.'));return n;}
-function sceneVisual(s,copy){const v=el('div');v.className='scene-example';v.dataset.reaction=s.type;v.append(el('p',copy));const tile=link('',s.url);tile.className='scene-title-tile';tile.setAttribute('aria-label','Watch scene from '+s.title);tile.append(el('span',glyph[s.type]||'▶'),el('strong',s.title),el('small',s.duration.toFixed(1)+' SEC · OPEN TO WATCH'));v.append(tile);const eyes=el('div','◉ ◉');eyes.className='sample-eyes';v.append(eyes);return v;}
+function cutInfo(s){const n=el('div');n.className='reaction-cut';if(s.provider==='Clip.Cafe'){n.append(el('strong',s.duration?s.duration.toFixed(1)+'s · Source duration':'Scene · Review cut'),el('small',s.description),el('small','Scene reference indexed; playback and cut must be checked.'));return n;}n.append(el('strong',s.duration.toFixed(1)+'s · Full reaction'),el('small',s.duration<2.5?'Very short — allow enough reading time; consider a longer licensed version.':'Use the whole matching clip. No extra trimming needed.'),el('small','Source description and duration checked; preview before using.'));return n;}
+function sceneVisual(s,copy){const v=el('div');v.className='scene-example';v.dataset.reaction=s.type;v.append(el('p',copy));const tile=link('',s.url);tile.className='scene-title-tile';tile.setAttribute('aria-label','Watch scene from '+s.title);tile.append(el('span',glyph[s.type]||'▶'),el('strong',s.title),el('small',(s.duration?s.duration.toFixed(1)+' SEC':'SCENE')+' · '+(s.provider||'TENOR').toUpperCase()));v.append(tile);const eyes=el('div','◉ ◉');eyes.className='sample-eyes';v.append(eyes);return v;}
 function actionsFor(s,copy){const a=el('div');a.className='scene-actions';const watch=link('▶ Watch exact reaction',s.url);watch.className='scene-watch';const saved=get('sources',[]).some(x=>x.url===s.url);const bookmark=btn(saved?'✓ Saved':'＋ Save',()=>{if(saved)save('sources',get('sources',[]).filter(x=>x.url!==s.url));else saveSource({...s,caption:copy});savedSources();showFilms();});bookmark.setAttribute('aria-pressed',String(saved));a.append(watch,btn('Create meme →',()=>useSource(s,copy)),bookmark);return a;}
 function showFilms(){
  if(!owner)return;const h=$('film-cards'),feature=$('featured-scene');h.replaceChildren();feature.replaceChildren();
  const matched=currentIdea?.reaction,filter=$('scene-filter').value,q=$('scene-search').value.trim().toLowerCase(),saved=get('sources',[]);
  $('scene-saved').setAttribute('aria-pressed',String(onlySaved));$('reaction-pills').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===filter)));
- const rows=filmScenes.filter(s=>(filter==='all'||s.type===filter)&&(!onlySaved||saved.some(x=>x.url===s.url))&&(!q||[s.title,s.caption,s.description,s.type].join(' ').toLowerCase().includes(q))).sort((a,b)=>Number(b.reaction===matched)-Number(a.reaction===matched));
- const top=matched!==undefined?rows.find(s=>s.reaction===matched):(()=>{const best=rows.filter(s=>s.duration>=2.5);return best[Math.floor(Date.now()/86400000)%Math.max(1,best.length)]||rows[0];})();
+ const rows=(q||onlySaved?allFilmScenes:cafeScenes).filter(s=>(filter==='all'||s.type===filter)&&(!onlySaved||saved.some(x=>x.url===s.url))&&(!q||[s.title,s.caption,s.description,s.type].join(' ').toLowerCase().includes(q))).sort((a,b)=>Number(b.reaction===matched)-Number(a.reaction===matched));
+ const top=matched!==undefined?rows.find(s=>s.reaction===matched):(()=>{const best=rows.filter(s=>!s.duration||s.duration>=2.5);return best[Math.floor(Date.now()/86400000)%Math.max(1,best.length)]||rows[0];})();
  feature.hidden=!!q||filter!=='all'||onlySaved||!top;
- if(!feature.hidden){const copy=top.reaction===matched?currentIdea.caption:top.caption;const intro=el('div');intro.className='feature-copy';intro.append(el('small','TODAY’S INSPIRATION'),el('h2',copy),el('p',top.title+' · '+top.description),cutInfo(top),actionsFor(top,copy));feature.append(intro,sceneVisual(top,copy));}
- for(const s of rows){const a=card(),copy=s.reaction===matched?currentIdea.caption:s.caption;const details=el('div');details.className='scene-details';details.append(el('small',s.reaction===matched?'MATCHED TO YOUR IDEA':s.type.toUpperCase()),el('h3',s.title),el('p',s.description),cutInfo(s),actionsFor(s,copy));a.append(sceneVisual(s,copy),details);h.append(a);}
- if(!rows.length){const empty=el('div');empty.className='empty-state';empty.append(el('h3','No examples found'),el('p','Try a different search or reset the filters.'),btn('Clear filters',()=>{$('scene-search').value='';$('scene-filter').value='all';onlySaved=false;showFilms();}));h.append(empty);}
+ if(!feature.hidden){const copy=currentIdea?.caption||top.caption;const intro=el('div');intro.className='feature-copy';intro.append(el('small','TODAY’S INSPIRATION'),el('h2',copy),el('p',top.title+' · '+top.description),cutInfo(top),actionsFor(top,copy));feature.append(intro,sceneVisual(top,copy));}
+ for(const s of rows){const a=card(),copy=currentIdea?.caption||s.caption;const details=el('div');details.className='scene-details';details.append(el('small',(s.provider||'Tenor')+' · '+(s.reaction===matched?'MATCHED':s.type.toUpperCase())),el('h3',s.title),el('p',s.description),cutInfo(s),actionsFor(s,copy));a.append(sceneVisual(s,copy),details);h.append(a);}
+ const search=el('div');search.className='scene-actions';const query=q||({panic:'no god please no',confusion:'what is going on',waiting:'how long',confidence:'rookie numbers',frustration:'tired boss',celebration:'we did it'}[filter==='all'?clipMood(currentIdea?.caption||'', ''):filter]);search.append(link('Search more on Clip.Cafe ↗','https://clip.cafe/s/'+encodeURIComponent(query)+'/'));h.append(search);if(!rows.length){const empty=el('div');empty.className='empty-state';empty.append(el('h3','No examples found'),el('p','Try a different search or reset the filters.'),btn('Clear filters',()=>{$('scene-search').value='';$('scene-filter').value='all';onlySaved=false;showFilms();}));h.append(empty);}
 }
 function showFinder(){if(!owner)return;const chosen=$('chosen-idea');chosen.hidden=!currentIdea;chosen.textContent=currentIdea?'Your selected caption: '+currentIdea.caption:'';showFilms();}
 for(const opt of $('scene-filter').options){const b=btn(opt.textContent,()=>{$('scene-filter').value=opt.value;showFilms();});b.dataset.filter=opt.value;$('reaction-pills').append(b);}
@@ -195,7 +309,7 @@ let aiRequest=null,aiEnabled=false;
 async function aiFetch(method,body,signal){const token=await window.Clerk.session?.getToken();if(!token)throw Error('Sign in again to use ChatGPT.');const res=await fetch('/api/content-studio/generate',{method,headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),cache:'no-store',signal});const data=await res.json();if(!res.ok)throw Error(data.error||'Generation unavailable.');return data;}
 async function initAI(){const gen=generation;try{const data=await aiFetch('GET');if(gen!==generation||!owner)return;aiEnabled=data.enabled===true;$('ai-state').textContent=aiEnabled?'Ready':'Not connected';$('ai-status').textContent=aiEnabled?'Three ideas per request. Your brief is sent to OpenAI only when you generate.':'Connect an OpenAI API key and enable generation in Render. Your existing ideas still work without it.';$('ai-generate').disabled=!aiEnabled;}catch{if(gen===generation){$('ai-state').textContent='Unavailable';$('ai-status').textContent='Generation unavailable. Your curated library still works.';}}}
 $('ai-generate').onclick=async()=>{if(!owner||!aiEnabled||aiRequest)return;const gen=generation,controller=new AbortController();aiRequest=controller;$('ai-generate').disabled=true;$('ai-status').textContent='Writing captions and matching reactions…';$('ai-results').hidden=true;$('ai-results').replaceChildren();
-try{const data=await aiFetch('POST',{topic:$('ai-topic').value,brief:$('ai-brief').value.trim()},controller.signal);if(gen!==generation||!owner)return;for(const idea of data.ideas||[]){const s=filmScenes.find(x=>x.url.split('-').at(-1)===idea.reactionId);if(!s||typeof idea.caption!=='string'||idea.caption.length>110)continue;const a=card(),d=el('div');d.className='scene-details';d.append(el('small','GENERATED IDEA'),el('h3',s.title),el('p',idea.reason),cutInfo(s),actionsFor(s,idea.caption));a.append(sceneVisual(s,idea.caption),d);$('ai-results').append(a);}$('ai-results').hidden=false;$('ai-status').textContent='Review the suggested reaction and save or create your favourite.';}catch(err){if(gen===generation)$('ai-status').textContent=err.message;}finally{if(aiRequest===controller){aiRequest=null;$('ai-generate').disabled=!aiEnabled;}}};
+try{const data=await aiFetch('POST',{topic:$('ai-topic').value,brief:$('ai-brief').value.trim()},controller.signal);if(gen!==generation||!owner)return;for(const idea of data.ideas||[]){const original=filmScenes.find(x=>x.url.split('-').at(-1)===idea.reactionId);const s=original&&(cafeScenes.find(x=>x.title===original.title)||original);if(!s||typeof idea.caption!=='string'||idea.caption.length>110)continue;const a=card(),d=el('div');d.className='scene-details';d.append(el('small','GENERATED IDEA'),el('h3',s.title),el('p',s===original?idea.reason:'Related Clip.Cafe scene for this reaction. Check the dialogue and timing.'),cutInfo(s),actionsFor(s,idea.caption));a.append(sceneVisual(s,idea.caption),d);$('ai-results').append(a);}$('ai-results').hidden=false;$('ai-status').textContent='Review the suggested reaction and save or create your favourite.';}catch(err){if(gen===generation)$('ai-status').textContent=err.message;}finally{if(aiRequest===controller){aiRequest=null;$('ai-generate').disabled=!aiEnabled;}}};
 
 const stockClips=[
  {title:'Shocked at the laptop',type:'panic',url:'https://www.pexels.com/video/man-looking-at-laptop-with-shocked-expression-8457701/',description:'A sudden shocked reaction at a desk · 5s'},
@@ -207,16 +321,16 @@ const stockClips=[
  {title:'Closing the laptop',type:'frustration',url:'https://www.pexels.com/video/an-annoyed-woman-closing-her-laptop-8873082/',description:'Annoyed reaction and laptop close.'}
 ];
 let clipPickerAll=false,clipPickerKey='';
-function clipMood(text,source){const matched=filmScenes.find(s=>s.url===source);if(matched)return matched.type;
+function clipMood(text,source){const matched=allFilmScenes.find(s=>s.url===source);if(matched)return matched.type;
  const rules=[[/wait|approv|still|delay|years/i,'waiting'],[/calculat|attribut|work out|both.*revenue|confus|search term|where did/i,'confusion'],[/exhaust|tired|explain|support|frustrat|again/i,'frustration'],[/win|beat|celebrat|finally|success/i,'celebration'],[/roas|more budget|double|target|rookie/i,'confidence'],[/spend|budget|panic|change|reject|drop|pmax/i,'panic']];return rules.find(x=>x[0].test(text))?.[1]||'confusion';}
 function clipOrder(rows,mood,src){return [...rows].sort((a,b)=>(Number(b.url===src)*3+Number(b.type===mood)*2)-(Number(a.url===src)*3+Number(a.type===mood)*2));}
 function chooseClip(s){if($('clip').disabled)return;if($('clip').files?.length&&$('source-link').value!==s.url){if(!confirm('Change reaction? Your current footage will be cleared. Your caption stays the same.'))return;$('clip').value='';$('clip').dispatchEvent(new Event('change'));}
  $('source-link').value=s.url;$('source-link').dispatchEvent(new Event('input'));$('status').textContent='Reaction selected. Open the source for footage or import a direct video file.';}
 function renderClipPicker(){if(!owner)return;const src=$('source-link').value.trim(),mood=clipMood($('caption').value,src),key=[src,mood,clipPickerAll].join('|');if(key===clipPickerKey)return;clipPickerKey=key;const h=$('clip-picker-list');h.replaceChildren();$('clip-picker-more').textContent=clipPickerAll?'Show fewer':'Show all clips';
- for(const [heading,rows,stock] of [['Film & TV references',filmScenes,false],['Downloadable stock reactions',stockClips,true]]){const section=el('div');section.className='clip-picker-group';section.append(el('h4',heading));const list=el('div');list.className='clip-picker-grid';for(const s of clipOrder(rows,mood,src).slice(0,clipPickerAll?rows.length:3)){const a=el('article');a.className='clip-option';a.dataset.selected=String(s.url===src);const label=el('small',(s.type||'reaction').toUpperCase()+(s.duration?' · '+s.duration.toFixed(1)+'s':''));a.append(label,el('strong',s.title),el('p',s.description));const actions=el('div');actions.className='scene-actions';actions.append(link(stock?'Watch / free download ↗':'Watch reaction ↗',s.url),btn(s.url===src?'Selected':'Choose clip',()=>chooseClip(s)));a.append(actions);list.append(a);}section.append(list);if(stock)section.append(link('Pexels licence and restrictions ↗','https://www.pexels.com/license/'));h.append(section);}
+ for(const [heading,rows,stock] of [['Clip.Cafe · Film & TV scenes',cafeScenes,false],...(clipPickerAll||filmScenes.some(s=>s.url===src)?[['Tenor · Short reactions',filmScenes,false]]:[]),['Downloadable stock reactions',stockClips,true]]){const section=el('div');section.className='clip-picker-group';section.append(el('h4',heading));const list=el('div');list.className='clip-picker-grid';for(const s of clipOrder(rows,mood,src).slice(0,clipPickerAll?rows.length:stock?2:4)){const a=el('article');a.className='clip-option';a.dataset.selected=String(s.url===src);const label=el('small',(s.type||'reaction').toUpperCase()+(s.duration?' · '+s.duration.toFixed(1)+'s':''));a.append(label,el('strong',s.title),el('p',s.description));const actions=el('div');actions.className='scene-actions';actions.append(link(stock?'Watch / free download ↗':'Watch reaction ↗',s.url),btn(s.url===src?'Selected':'Choose clip',()=>chooseClip(s)));a.append(actions);list.append(a);}section.append(list);if(stock)section.append(link('Pexels licence and restrictions ↗','https://www.pexels.com/license/'));h.append(section);}
 }
 $('clip-picker-more').onclick=()=>{clipPickerAll=!clipPickerAll;renderClipPicker();};
-function syncEditor(){renderClipPicker();const src=$('source-link').value.trim(),r=$('editor-reference');r.replaceChildren();r.hidden=!sourceSafe(src);if(!r.hidden){const s=filmScenes.find(x=>x.url===src);r.append(el('strong',s?s.title+' · '+s.duration.toFixed(1)+'s':'Selected source'),link('Watch exact reaction ↗',src));if(s){const hint=el('p',s.description+' Use the full matching MP4.');hint.className='reference-note';r.append(hint);}}$('caption-count').textContent=$('caption').value.length+' / 180';$('layout-choices').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.fit===$('fit').value)));}
+function syncEditor(){renderClipPicker();const src=$('source-link').value.trim(),r=$('editor-reference');r.replaceChildren();r.hidden=!sourceSafe(src);if(!r.hidden){const s=allFilmScenes.find(x=>x.url===src);r.append(el('strong',s?s.title+(s.duration?' · '+s.duration.toFixed(1)+'s':' · Scene'):'Selected source'),link('Watch exact reaction ↗',src));if(s){const hint=el('p',s.description+(s.provider==='Clip.Cafe'?' Preview the exact moment before cutting.':' Use the full matching MP4.'));hint.className='reference-note';r.append(hint);}}$('caption-count').textContent=$('caption').value.length+' / 180';$('layout-choices').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.fit===$('fit').value)));}
 const draftFields=['caption','post-copy','source-link','fit','caption-size','caption-weight','zoom','pan-x','pan-y','branding'];
 const draftDefaults={'caption':'','post-copy':'','source-link':'',fit:'balanced','caption-size':'80','caption-weight':'500',zoom:'100','pan-x':'50','pan-y':'50',branding:'eyes'};
 function resetDraft(){for(const key of draftFields)$(key).value=draftDefaults[key];}
