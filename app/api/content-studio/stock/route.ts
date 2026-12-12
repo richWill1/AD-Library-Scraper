@@ -1,14 +1,13 @@
-import { sessionUser, sameSiteRequest } from '@/lib/clerk-auth';
+import { contentStudioOwner } from '@/lib/content-studio-auth';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 const headers = { 'Cache-Control': 'private, no-store', 'Vary': 'Authorization', 'X-Content-Type-Options': 'nosniff' };
 const response = (data: unknown, status = 200) => Response.json(data, { status, headers });
 const rate = new Map<string,{at:number,n:number}>();
 export async function POST(req: Request) {
-  const owners = (process.env.CONTENT_STUDIO_OWNER_IDS || '').split(',').map(s => s.trim()).filter(s => /^user_[A-Za-z0-9]+$/.test(s));
-  if (!owners.length || !sameSiteRequest(req) || !req.headers.get('origin')) return response({error:'Forbidden'},403);
-  const user = await sessionUser(req);
-  if (!user || !owners.includes(user)) return response({error:'Forbidden'},403);
+  if (!req.headers.get('origin')) return response({error:'Forbidden'},403);
+  const user = await contentStudioOwner(req);
+  if (!user) return response({error:'Forbidden'},403);
   const now=Date.now(), recent=rate.get(user);
   if(recent&&now-recent.at<60000){if(++recent.n>10)return response({error:'Rate limit'},429);}
   else rate.set(user,{at:now,n:1});
