@@ -55,39 +55,139 @@ $('topic').onchange=()=>{batch=0;seen.clear();ideas(true);};
 $('more-ideas').onclick=()=>{batch++;ideas(true);};
 $('show-saved').onclick=()=>{savedOnly=!savedOnly;seen.clear();$('show-saved').textContent=savedOnly?'All ideas':'Saved ideas';ideas();};
 const filmScenes=[
- {reaction:0,type:'confusion',title:'The Hangover',description:'Alan explains his counting-card strategy.',caption:'Me trying to work out how Google and Meta both generated 100% of our revenue.',url:'https://clip.cafe/the-hangover-2009/it-says-here-we-should-work-in-teams/'},
- {reaction:1,type:'waiting',title:'Titanic',description:'Rose remembers how long it has been.',caption:'Waiting for the client to approve the Black Friday creative.',url:'https://clip.cafe/titanic-1997/tell-us-rose/'},
- {reaction:2,type:'panic',title:'The Office',description:'Michael reacts with utter horror.',caption:'When the client makes changes to your perfectly optimised campaign.',url:'https://clip.cafe/the-office-2005/hi-mi-no-god/'},
- {reaction:3,type:'confidence',title:'The Wolf of Wall Street',description:'The broker dismisses rookie numbers.',caption:'When the client sees a 5x ROAS and asks for 10x next month.',url:'https://clip.cafe/the-wolf-of-wall-street-2013/you-gotta-stay-relax/'},
- {reaction:5,type:'frustration',title:'The Green Mile',description:'An exhausted character expresses his weariness.',caption:'Me after explaining the difference between attributed and incremental revenue for the fifth time.',url:'https://clip.cafe/the-green-mile-1999/im-tired-boss-s1/'},
- {reaction:8,type:'confidence',title:'Anchorman',description:'Ron Burgundy makes a boastful introduction.',caption:'Me after one campaign finally exits the learning phase.',url:'https://clip.cafe/anchorman-the-legend-of-ron-burgundy-2004/im-very-happy-you/'},
- {reaction:-1,type:'confusion',title:'The IT Crowd',description:'Roy delivers his usual technical support advice.',caption:'Every Google Ads support call when your performance drops.',url:'https://clip.cafe/the-it-crowd-20062013/hello-i-t-have-tried-turning-off-on-again/'},
- {reaction:-1,type:'frustration',title:'The Devil Wears Prada',description:'Miranda ends the conversation.',caption:'When the client asks for six new creative concepts by tomorrow. Nothing else.',url:'https://clip.cafe/the-devil-wears-prada-2006/thats-all-s30/'},
- {reaction:-1,type:'celebration',title:'The Simpsons',description:'Mr Burns approves with satisfaction.',caption:'When the ad you made in five minutes beats the £10k creative.',url:'https://clip.cafe/the-simpsons-1989/burns-excellent/'}
+  {
+    "reaction": 0,
+    "type": "confusion",
+    "title": "The Hangover",
+    "description": "Alan at the casino with equations around his face. Not the car conversation.",
+    "caption": "Me trying to work out how Google and Meta both generated 100% of our revenue.",
+    "url": "https://tenor.com/view/gambling-counting-cards-the-hangover-gif-7486319",
+    "duration": 3,
+    "cut": "whole",
+    "evidence": "source-metadata",
+    "reviewed": "2026-12-12"
+  },
+  {
+    "reaction": 1,
+    "type": "waiting",
+    "title": "Titanic",
+    "description": "Elderly Rose looking back, with the 84 years reaction.",
+    "caption": "Waiting for the client to approve the Black Friday creative.",
+    "url": "https://tenor.com/view/titanic-rose-it%27s-been-84-years-gif-7566571575645429423",
+    "duration": 2.3,
+    "cut": "whole",
+    "evidence": "source-metadata",
+    "reviewed": "2026-12-12"
+  },
+  {
+    "reaction": 2,
+    "type": "panic",
+    "title": "The Office",
+    "description": "Michael Scott's emphatic refusal; the short reaction has subtitles.",
+    "caption": "When the client makes changes to your perfectly optimised campaign.",
+    "url": "https://tenor.com/view/please-no-michael-scott-the-office-no-god-please-no-steve-carell-gif-3532257",
+    "duration": 2.6,
+    "cut": "whole",
+    "evidence": "source-metadata",
+    "reviewed": "2026-12-12"
+  },
+  {
+    "reaction": 3,
+    "type": "confidence",
+    "title": "The Wolf of Wall Street",
+    "description": "Mark Hanna insisting the numbers are too low.",
+    "caption": "When the client sees a 5x ROAS and asks for 10x next month.",
+    "url": "https://tenor.com/view/worlf-wall-street-pump-those-numbers-pump-those-numbers-up-rookie-numbers-those-are-rookie-numbers-gif-27568304",
+    "duration": 3.9,
+    "cut": "whole",
+    "evidence": "source-metadata",
+    "reviewed": "2026-12-12"
+  },
+  {
+    "reaction": 5,
+    "type": "frustration",
+    "title": "The Green Mile",
+    "description": "John Coffey looking exhausted behind bars.",
+    "caption": "Me after explaining the difference between attributed and incremental revenue for the fifth time.",
+    "url": "https://tenor.com/view/the-green-mile-john-coffey-i%27s-tired-boss-pestilence-gif-13545187948785856511",
+    "duration": 4.2,
+    "cut": "whole",
+    "evidence": "source-metadata",
+    "reviewed": "2026-12-12"
+  },
+  {
+    "reaction": 8,
+    "type": "confidence",
+    "title": "Anchorman",
+    "description": "Ron Burgundy boasting about his importance.",
+    "caption": "Me after one campaign finally exits the learning phase.",
+    "url": "https://tenor.com/view/anchorman-the-legend-of-ron-burgundy-will-ferrell-im-kind-of-a-big-deal-big-deal-gif-4382849",
+    "duration": 1.8,
+    "cut": "whole",
+    "evidence": "source-metadata",
+    "reviewed": "2026-12-12"
+  },
+  {
+    "reaction": -1,
+    "type": "confusion",
+    "title": "The IT Crowd",
+    "description": "Roy on the phone giving his usual technical advice.",
+    "caption": "Every Google Ads support call when your performance drops.",
+    "url": "https://tenor.com/view/it-crowd-chris-o-dowd-roy-have-you-tried-turning-it-off-and-on-again-off-gif-4711577",
+    "duration": 1,
+    "cut": "whole",
+    "evidence": "source-metadata",
+    "reviewed": "2026-12-12"
+  },
+  {
+    "reaction": -1,
+    "type": "frustration",
+    "title": "The Devil Wears Prada",
+    "description": "Miranda at her desk dismissing the conversation.",
+    "caption": "When the client asks for six new creative concepts by tomorrow. Nothing else.",
+    "url": "https://tenor.com/view/devil-wears-prada-meryl-streep-thats-all-bye-shoo-gif-4672616",
+    "duration": 1.6,
+    "cut": "whole",
+    "evidence": "source-metadata",
+    "reviewed": "2026-12-12"
+  },
+  {
+    "reaction": -1,
+    "type": "celebration",
+    "title": "The Simpsons",
+    "description": "Mr Burns holding his hands together in satisfaction.",
+    "caption": "When the ad you made in five minutes beats the £10k creative.",
+    "url": "https://tenor.com/view/excellent-gif-9818412599941093183",
+    "duration": 1,
+    "cut": "whole",
+    "evidence": "source-metadata",
+    "reviewed": "2026-12-12"
+  }
 ];
-function sourceSafe(url){try{const u=new URL(url);return u.protocol==='https:'&&['www.pexels.com','pexels.com','clip.cafe','www.clip.cafe','pixabay.com','www.pixabay.com','commons.wikimedia.org'].includes(u.hostname);}catch{return false;}}
+function sourceSafe(url){try{const u=new URL(url);return u.protocol==='https:'&&['tenor.com','www.tenor.com','www.pexels.com','pexels.com','clip.cafe','www.clip.cafe','pixabay.com','www.pixabay.com','commons.wikimedia.org'].includes(u.hostname);}catch{return false;}}
 function saveSource(s){const old=get('sources',[]);if(!old.some(x=>x.url===s.url))save('sources',[...old,s].slice(-100));savedSources();}
 function useSource(s,caption){if(!sourceSafe(s.url))return;if($('clip').disabled)throw Error('Finish the current export first.');if($('clip').files?.length&&$('source-link').value!==s.url){if(!confirm('Switch to this scene reference? Your currently loaded clip will be removed.'))return;$('clip').value='';$('clip').dispatchEvent(new Event('change'));}$('source-link').value=s.url;const copy=caption||s.caption||currentIdea?.caption||$('caption').value;$('caption').value=copy;$('post-copy').value=copy+' 👀 #AdSnoop';$('caption').dispatchEvent(new Event('input'));tab('editor');$('status').textContent='Upload footage you have permission to reuse.';}
-function savedSources(){const h=$('saved-sources');h.replaceChildren();const sources=get('sources',[]).filter(s=>sourceSafe(s.url));if(!sources.length)h.append(el('p','Save your favourite examples here.'));for(const s of sources){const a=card();a.append(el('h3',s.title));if(s.caption)a.append(el('p',s.caption));a.append(link('Watch scene ↗',s.url),btn('Use example',()=>useSource(s)),btn('Remove',()=>{save('sources',get('sources',[]).filter(x=>x.url!==s.url));savedSources();}));h.append(a);}}
+function savedSources(){const h=$('saved-sources');h.replaceChildren();const sources=get('sources',[]).filter(s=>sourceSafe(s.url));if(!sources.length)h.append(el('p','Save your favourite examples here.'));for(const s of sources){const a=card();a.append(el('h3',s.title));if(s.caption)a.append(el('p',s.caption));a.append(link('Watch saved reference ↗',s.url),btn('Use example',()=>useSource(s)),btn('Remove',()=>{save('sources',get('sources',[]).filter(x=>x.url!==s.url));savedSources();}));h.append(a);}}
 let onlySaved=false;
 const glyph={panic:'!',confusion:'?',waiting:'…',confidence:'↗',frustration:'×',celebration:'✳'};
-function sceneVisual(s,copy){const v=el('div');v.className='scene-example';v.dataset.reaction=s.type;v.append(el('p',copy));const tile=link('',s.url);tile.className='scene-title-tile';tile.setAttribute('aria-label','Watch scene from '+s.title);tile.append(el('span',glyph[s.type]||'▶'),el('strong',s.title),el('small','SCENE REFERENCE · OPEN TO WATCH'));v.append(tile);const eyes=el('div','◉ ◉');eyes.className='sample-eyes';v.append(eyes);return v;}
-function actionsFor(s,copy){const a=el('div');a.className='scene-actions';const watch=link('▶ Watch scene',s.url);watch.className='scene-watch';const saved=get('sources',[]).some(x=>x.url===s.url);const bookmark=btn(saved?'✓ Saved':'＋ Save',()=>{if(saved)save('sources',get('sources',[]).filter(x=>x.url!==s.url));else saveSource({...s,caption:copy});savedSources();showFilms();});bookmark.setAttribute('aria-pressed',String(saved));a.append(watch,btn('Use caption →',()=>useSource(s,copy)),bookmark);return a;}
+function cutInfo(s){const n=el('div');n.className='reaction-cut';n.append(el('strong',s.duration.toFixed(1)+'s · Full reaction'),el('small',s.duration<2.5?'Very short — allow enough reading time; consider a longer licensed version.':'Use the whole matching clip. No extra trimming needed.'),el('small','Source description and duration checked; preview before using.'));return n;}
+function sceneVisual(s,copy){const v=el('div');v.className='scene-example';v.dataset.reaction=s.type;v.append(el('p',copy));const tile=link('',s.url);tile.className='scene-title-tile';tile.setAttribute('aria-label','Watch scene from '+s.title);tile.append(el('span',glyph[s.type]||'▶'),el('strong',s.title),el('small',s.duration.toFixed(1)+' SEC · OPEN TO WATCH'));v.append(tile);const eyes=el('div','◉ ◉');eyes.className='sample-eyes';v.append(eyes);return v;}
+function actionsFor(s,copy){const a=el('div');a.className='scene-actions';const watch=link('▶ Watch exact reaction',s.url);watch.className='scene-watch';const saved=get('sources',[]).some(x=>x.url===s.url);const bookmark=btn(saved?'✓ Saved':'＋ Save',()=>{if(saved)save('sources',get('sources',[]).filter(x=>x.url!==s.url));else saveSource({...s,caption:copy});savedSources();showFilms();});bookmark.setAttribute('aria-pressed',String(saved));a.append(watch,btn('Create meme →',()=>useSource(s,copy)),bookmark);return a;}
 function showFilms(){
  if(!owner)return;const h=$('film-cards'),feature=$('featured-scene');h.replaceChildren();feature.replaceChildren();
  const matched=currentIdea?.reaction,filter=$('scene-filter').value,q=$('scene-search').value.trim().toLowerCase(),saved=get('sources',[]);
  $('scene-saved').setAttribute('aria-pressed',String(onlySaved));$('reaction-pills').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===filter)));
  const rows=filmScenes.filter(s=>(filter==='all'||s.type===filter)&&(!onlySaved||saved.some(x=>x.url===s.url))&&(!q||[s.title,s.caption,s.description,s.type].join(' ').toLowerCase().includes(q))).sort((a,b)=>Number(b.reaction===matched)-Number(a.reaction===matched));
- const top=matched!==undefined?rows.find(s=>s.reaction===matched):rows[Math.floor(Date.now()/86400000)%Math.max(1,rows.length)];
+ const top=matched!==undefined?rows.find(s=>s.reaction===matched):(()=>{const best=rows.filter(s=>s.duration>=2.5);return best[Math.floor(Date.now()/86400000)%Math.max(1,best.length)]||rows[0];})();
  feature.hidden=!!q||filter!=='all'||onlySaved||!top;
- if(!feature.hidden){const copy=top.reaction===matched?currentIdea.caption:top.caption;const intro=el('div');intro.className='feature-copy';intro.append(el('small','TODAY’S INSPIRATION'),el('h2',copy),el('p',top.title+' · '+top.description),actionsFor(top,copy));feature.append(intro,sceneVisual(top,copy));}
- for(const s of rows){const a=card(),copy=s.reaction===matched?currentIdea.caption:s.caption;const details=el('div');details.className='scene-details';details.append(el('small',s.reaction===matched?'MATCHED TO YOUR IDEA':s.type.toUpperCase()),el('h3',s.title),el('p',s.description),actionsFor(s,copy));a.append(sceneVisual(s,copy),details);h.append(a);}
+ if(!feature.hidden){const copy=top.reaction===matched?currentIdea.caption:top.caption;const intro=el('div');intro.className='feature-copy';intro.append(el('small','TODAY’S INSPIRATION'),el('h2',copy),el('p',top.title+' · '+top.description),cutInfo(top),actionsFor(top,copy));feature.append(intro,sceneVisual(top,copy));}
+ for(const s of rows){const a=card(),copy=s.reaction===matched?currentIdea.caption:s.caption;const details=el('div');details.className='scene-details';details.append(el('small',s.reaction===matched?'MATCHED TO YOUR IDEA':s.type.toUpperCase()),el('h3',s.title),el('p',s.description),cutInfo(s),actionsFor(s,copy));a.append(sceneVisual(s,copy),details);h.append(a);}
  if(!rows.length){const empty=el('div');empty.className='empty-state';empty.append(el('h3','No examples found'),el('p','Try a different search or reset the filters.'),btn('Clear filters',()=>{$('scene-search').value='';$('scene-filter').value='all';onlySaved=false;showFilms();}));h.append(empty);}
 }
 function showFinder(){if(!owner)return;const chosen=$('chosen-idea');chosen.hidden=!currentIdea;chosen.textContent=currentIdea?'Your selected caption: '+currentIdea.caption:'';showFilms();}
 for(const opt of $('scene-filter').options){const b=btn(opt.textContent,()=>{$('scene-filter').value=opt.value;showFilms();});b.dataset.filter=opt.value;$('reaction-pills').append(b);}
 $('scene-filter').onchange=showFilms;$('scene-search').oninput=showFilms;$('scene-saved').onclick=()=>{onlySaved=!onlySaved;showFilms();};
-function syncEditor(){const src=$('source-link').value.trim(),r=$('editor-reference');r.replaceChildren();r.hidden=!sourceSafe(src);if(!r.hidden)r.append(el('strong','Selected scene'),link('Watch original ↗',src));$('caption-count').textContent=$('caption').value.length+' / 180';$('layout-choices').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.fit===$('fit').value)));}
+function syncEditor(){const src=$('source-link').value.trim(),r=$('editor-reference');r.replaceChildren();r.hidden=!sourceSafe(src);if(!r.hidden){const s=filmScenes.find(x=>x.url===src);r.append(el('strong',s?s.title+' · '+s.duration.toFixed(1)+'s':'Selected source'),link('Watch exact reaction ↗',src));if(s){const hint=el('p',s.description+' Use the full matching MP4 if you have reuse rights.');hint.className='reference-note';r.append(hint);}}$('caption-count').textContent=$('caption').value.length+' / 180';$('layout-choices').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.fit===$('fit').value)));}
 const draftFields=['caption','post-copy','source-link','fit','caption-size','caption-weight','zoom','pan-x','pan-y','branding'];
 const draftDefaults={'caption':'','post-copy':'','source-link':'',fit:'classic','caption-size':'100','caption-weight':'500',zoom:'100','pan-x':'50','pan-y':'50',branding:'eyes'};
 function resetDraft(){for(const key of draftFields)$(key).value=draftDefaults[key];}
