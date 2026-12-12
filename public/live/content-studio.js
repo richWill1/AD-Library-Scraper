@@ -1,0 +1,156 @@
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const v=$('source'), c=$('canvas'), ctx=c.getContext('2d'), logo=new Image();
+logo.src='/brand/adsnoop-wordmark-dark.svg';
+let url='', output='', busy=false, allowed=false, cancelled=false, audioCtx, audioSource, raf=0, authEpoch=0;
+const status=s=>{$('status').textContent=s;};
+const fit=()=>$('fit').value;
+function lines(text, width, size) {
+ ctx.font=$('caption-weight').value+' '+size+'px Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
+ const result=[];let line='';
+ for(const word of text.trim().split(/\s+/)){
+  if(!word)continue;
+  const next=line?line+' '+word:word;
+  if(ctx.measureText(next).width<=width){line=next;continue;}
+  if(line)result.push(line);line='';
+  for(const ch of word){if(line&&ctx.measureText(line+ch).width>width){result.push(line);line='';}line+=ch;}
+ }
+ if(line)result.push(line);return result;
+}
+function round(x,y,w,h,r,fill){ctx.fillStyle=fill;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();}
+function paint(){
+ ctx.fillStyle='#09090b';ctx.fillRect(0,0,1080,1920);
+ ctx.textAlign='center';ctx.textBaseline='middle';
+ let target=Number($('caption-size').value)||100,font=target,words=lines($('caption').value.trim()||'Your marketing caption',970,font);
+ while(words.length*font*1.13>420&&font>36){font-=2;words=lines($('caption').value.trim()||'Your marketing caption',970,font);}
+ const lineHeight=font*1.13,y=Math.max(320,Math.ceil(words.length*lineHeight+180)),mode=fit();
+ $('size-value').textContent=font+' px'+(font<target?' (auto fit)':'');
+ ctx.fillStyle='#fff';words.forEach((line,i)=>ctx.fillText(line,540,120+(y-120)/2+(i-(words.length-1)/2)*lineHeight,970));
+ const w=1080,h=mode==='classic'?Math.min(1920-y-230,v.videoWidth&&v.videoHeight?1080*v.videoHeight/v.videoWidth:760):mode==='balanced'?Math.min(1350,1920-y):1920-y;
+ if(v.readyState>=2&&v.videoWidth&&v.videoHeight){
+ const contain=mode==='classic',s=(contain?Math.min:Math.max)(w/v.videoWidth,h/v.videoHeight)*(contain?1:Number($('zoom').value)/100),vw=v.videoWidth*s,vh=v.videoHeight*s;
+ ctx.save();ctx.beginPath();ctx.rect(0,y,w,h);ctx.clip();ctx.drawImage(v,(w-vw)*(contain?.5:Number($('pan-x').value)/100),y+(h-vh)*(contain?.5:Number($('pan-y').value)/100),vw,vh);ctx.restore();
+ }else{ctx.fillStyle='#17171b';ctx.fillRect(0,y,w,h);ctx.fillStyle='#999';ctx.font='500 34px sans-serif';ctx.fillText('Your reaction clip',540,y+h/2);}
+ if($('branding').value==='eyes'){const by=mode==='classic'?Math.min(y+h+35,1630):1650;ctx.save();ctx.globalAlpha=.65;ctx.strokeStyle='#fff';ctx.fillStyle='#fff';ctx.lineWidth=3;for(const x of [88,114]){ctx.beginPath();ctx.arc(x,by+15,11,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.arc(x+3,by+15,4,0,Math.PI*2);ctx.fill();}ctx.restore();}
+}
+function loop(){cancelAnimationFrame(raf);paint();if(!v.paused&&!v.ended)raf=requestAnimationFrame(loop);}
+function controls(){
+ const ready=allowed&&!!url&&Number.isFinite(v.duration)&&v.duration>0;
+ $('preview').disabled=!ready||busy;
+ $('export').disabled=!ready||busy||!$('rights').checked||!$('caption').value.trim();
+ for(const id of ['clip','caption','ideas','start','end','fit','audio','rights','caption-size','caption-weight','zoom','pan-x','pan-y','branding','source-link','post-copy'])$(id).disabled=busy;
+ $('cancel').hidden=!busy;$('progress').hidden=!busy;
+}
+function clearOutput(){if(output)URL.revokeObjectURL(output);output='';$('download').hidden=true;$('download').removeAttribute('href');}
+function clearClip(){v.pause();if(url)URL.revokeObjectURL(url);url='';v.removeAttribute('src');v.load();$('clip').value='';$('rights').checked=false;clearOutput();paint();controls();}
+function trim(){
+ const start=Number($('start').value),end=Number($('end').value);
+ if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||end<=start||end>v.duration+.001||end-start>30)throw Error('Choose a valid clip between 0 and 30 seconds, within the video duration.');
+ return [start,Math.min(end,v.duration)];
+}
+function seek(t){if(Math.abs(v.currentTime-t)<.01&&v.readyState>=2)return Promise.resolve();return new Promise((resolve,reject)=>{
+ const timeout=setTimeout(()=>finish(Error('Video seek timed out.')),10000);
+ function finish(err){clearTimeout(timeout);v.removeEventListener('seeked',ok);v.removeEventListener('error',fail);err?reject(err):resolve();}
+ const ok=()=>finish(),fail=()=>finish(Error('This video cannot be decoded.'));
+ v.addEventListener('seeked',ok);v.addEventListener('error',fail);v.currentTime=t;
+ });}
+$('clip').onchange=()=>{const file=$('clip').files?.[0];clearOutput();v.pause();if(url)URL.revokeObjectURL(url);url='';$('rights').checked=false;v.removeAttribute('src');v.load();
+ if(!file){paint();controls();return;}if(file.size>100*1024*1024){status('Choose a video smaller than 100 MB.');$('clip').value='';controls();paint();return;}
+ url=URL.createObjectURL(file);v.src=url;v.load();status('Opening clip…');controls();};
+v.onloadedmetadata=()=>{$('start').value='0';$('end').value=String(Math.min(8,v.duration));$('end').max=String(v.duration);$('start').max=String(v.duration);controls();status('Clip ready. Choose a caption and trim.');};
+v.onloadeddata=paint;v.onseeked=paint;v.onerror=()=>{if(url&&!busy){status('This browser could not open the source video. Try H.264 MP4.');clearClip();}};
+logo.onload=paint;
+$('ideas').onchange=()=>{if($('ideas').value)$('caption').value=$('ideas').value;paint();controls();};
+for(const id of ['caption','fit','rights','audio','caption-size','caption-weight','zoom','pan-x','pan-y','branding'])$(id).addEventListener('input',()=>{paint();controls();});
+$('start').onchange=()=>{if(url&&!busy){try{const [start]=trim();v.pause();void seek(start).catch(e=>status(e.message));}catch(e){status(e.message);}}};
+$('preview').onclick=async()=>{try{const [start,end]=trim();v.pause();v.muted=true;await seek(start);await v.play();loop();const tick=()=>{if(busy||v.paused)return;if(v.currentTime>=end){v.pause();paint();return;}requestAnimationFrame(tick);};tick();status('Preview playing (muted). Export can include sound.');}catch(e){status(e.message);}};
+$('cancel').onclick=()=>{cancelled=true;};
+function mime(){
+ if(!window.MediaRecorder||!c.captureStream)throw Error('Video export is not supported in this browser.');
+ return ['video/mp4;codecs=avc1.42001f,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))||'';
+}
+$('export').onclick=async()=>{
+ if(busy||!allowed||!$('rights').checked)return;
+ let recorder, stream, dest, stopPromise, draw=0;
+ try{
+  const [start,end]=trim(), type=mime();if(!type)throw Error('No supported recording format. Try Chrome or Safari.');
+  busy=true;cancelled=false;controls();clearOutput();$('progress').value=0;v.pause();cancelAnimationFrame(raf);
+  const includeAudio=$('audio').checked;
+  if(includeAudio){
+   const Audio=window.AudioContext||window.webkitAudioContext;
+   if(!Audio)throw Error('Audio export is not supported in this browser. Disable original audio or try another browser.');
+   audioCtx=audioCtx||new Audio();
+   await audioCtx.resume();
+   audioSource=audioSource||audioCtx.createMediaElementSource(v);
+   dest=audioCtx.createMediaStreamDestination();audioSource.connect(dest);
+  }
+  await seek(start);v.muted=false;paint();
+  stream=c.captureStream(30);
+  if(dest)for(const track of dest.stream.getAudioTracks())stream.addTrack(track);
+  // A muted media element is used for silent exports.
+  if(!includeAudio)v.muted=true;
+  recorder=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:6500000,audioBitsPerSecond:128000});
+  const chunks=[];
+  stopPromise=new Promise((resolve,reject)=>{
+   recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+   recorder.onstop=()=>resolve(new Blob(chunks,{type:recorder.mimeType||type}));
+   recorder.onerror=()=>reject(Error('Recording failed.'));
+  });
+  // Attach a handler immediately; recording errors are handled below.
+  stopPromise.catch(()=>{});
+  recorder.start(250);await v.play();
+  status('Rendering your video… keep this tab visible.');
+  await new Promise((resolve,reject)=>{
+   const deadline=performance.now()+(end-start+15)*1000;
+   const frame=()=>{
+    if(cancelled||!allowed||v.ended||v.currentTime>=end){resolve();return;}
+    if(recorder.state==='inactive'||performance.now()>deadline){reject(Error('Recording stopped or timed out.'));return;}
+    paint();$('progress').value=Math.max(0,Math.min(1,(v.currentTime-start)/(end-start)));draw=requestAnimationFrame(frame);
+   };frame();
+  });
+  v.pause();if(recorder.state!=='inactive')recorder.stop();
+  const blob=await stopPromise;
+  if(cancelled||!allowed){status('Export cancelled.');return;}
+  if(!blob.size)throw Error('No video data was recorded.');
+  const ext=blob.type.includes('mp4')?'mp4':'webm';output=URL.createObjectURL(blob);
+  const a=$('download');a.href=output;a.download='adsnoop-meme-'+Date.now()+'.'+ext;a.textContent='Download '+ext.toUpperCase();a.hidden=false;status('Your '+ext.toUpperCase()+' video is ready.');window.dispatchEvent(new CustomEvent('studio:rendered',{detail:{blob,name:a.download,caption:$('caption').value,post:$('post-copy').value,source:$('source-link').value}}));
+ }catch(e){status(e.message||'Could not export video.');}
+ finally{
+  cancelAnimationFrame(draw);v.pause();v.muted=true;
+  if(recorder&&recorder.state!=='inactive')recorder.stop();
+  if(dest&&audioSource){try{audioSource.disconnect(dest);}catch{}}
+  stream?.getTracks().forEach(t=>t.stop());dest?.stream.getTracks().forEach(t=>t.stop());
+  busy=false;controls();paint();
+ }
+};
+function load(src,attrs={}){return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.crossOrigin='anonymous';for(const [k,val] of Object.entries(attrs))s.setAttribute(k,val);s.onload=resolve;s.onerror=reject;document.head.append(s);});}
+async function check(){
+ const epoch=++authEpoch;allowed=false;window.dispatchEvent(new Event('studio:locked'));controls();
+ const gate=$('gate'), studio=$('studio'), sign=$('signin'), msg=$('gate-status');
+ studio.hidden=true;gate.hidden=false;sign.hidden=true;
+ try{
+  const token=await window.Clerk.session?.getToken();
+  if(epoch!==authEpoch)return;
+  if(!token){msg.textContent='Sign in with your AdSnoop owner account.';sign.hidden=false;return;}
+  const r=await fetch('/api/content-studio/access',{headers:{Authorization:'Bearer '+token},cache:'no-store'});
+  if(epoch!==authEpoch)return;
+  if(!r.ok||!(await r.json()).allowed){msg.textContent='Content Studio is not enabled for this account.';return;}
+  if(epoch!==authEpoch)return;
+  allowed=true;gate.hidden=true;studio.hidden=false;controls();paint();window.dispatchEvent(new CustomEvent('studio:allowed',{detail:{userId:window.Clerk.user.id}}));
+ }catch{if(epoch===authEpoch)msg.textContent='Could not verify access. Reload to try again.';}
+}
+async function init(){try{
+ const cfg=await fetch('/api/auth/config',{cache:'no-store'}).then(r=>r.json());
+ if(!cfg.enabled)throw Error('Sign-in unavailable.');
+ await load('https://'+cfg.frontendApi+'/npm/@clerk/ui@1/dist/ui.browser.js');
+ await load('https://'+cfg.frontendApi+'/npm/@clerk/clerk-js@6/dist/clerk.browser.js',{'data-clerk-publishable-key':cfg.publishableKey});
+ await window.Clerk.load({ui:{ClerkUI:window.__internal_ClerkUICtor}});
+ $('signin').onclick=()=>window.Clerk.openSignIn({});
+ let previous=window.Clerk.user?.id||'';
+ window.Clerk.addListener(({user})=>{const id=user?.id||'';if(id===previous)return;previous=id;cancelled=true;clearClip();void check();});
+ await check();
+ }catch{$('gate-status').textContent='Sign-in is temporarily unavailable.';}}
+ addEventListener('pagehide',()=>{cancelled=true;v.pause();if(url)URL.revokeObjectURL(url);if(output)URL.revokeObjectURL(output);});
+ paint();void init();
+})();
