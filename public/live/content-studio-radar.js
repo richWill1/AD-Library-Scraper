@@ -279,6 +279,17 @@ const cafeScenes=[
     "provider": "Clip.Cafe",
     "cut": "review",
     "evidence": "indexed scene transcript/title"
+  },
+  {
+    "reaction": -1,
+    "type": "celebration",
+    "title": "The Simpsons",
+    "url": "https://clip.cafe/the-simpsons-1989/its-excellent/",
+    "description": "Find Burns' satisfied response; preview before choosing the cut.",
+    "caption": "When the cheap ad beats the expensive creative.",
+    "provider": "Clip.Cafe",
+    "cut": "review",
+    "evidence": "indexed scene transcript/title"
   }
 ];
 const allFilmScenes=[...cafeScenes,...filmScenes];
@@ -326,8 +337,9 @@ function clipMood(text,source){const matched=allFilmScenes.find(s=>s.url===sourc
 function clipOrder(rows,mood,src){return [...rows].sort((a,b)=>(Number(b.url===src)*3+Number(b.type===mood)*2)-(Number(a.url===src)*3+Number(a.type===mood)*2));}
 function chooseClip(s){if($('clip').disabled)return;if($('clip').files?.length&&$('source-link').value!==s.url){if(!confirm('Change reaction? Your current footage will be cleared. Your caption stays the same.'))return;$('clip').value='';$('clip').dispatchEvent(new Event('change'));}
  $('source-link').value=s.url;$('source-link').dispatchEvent(new Event('input'));$('status').textContent='Reaction selected. Open the source for footage or import a direct video file.';}
+function cafeSearchFor(mood){return 'https://clip.cafe/s/'+encodeURIComponent({panic:'no god please no',confusion:'what is going on',waiting:'how long',confidence:'rookie numbers',frustration:'tired boss',celebration:'we did it'}[mood]||'reaction')+'/';}
 function renderClipPicker(){if(!owner)return;const src=$('source-link').value.trim(),mood=clipMood($('caption').value,src),key=[src,mood,clipPickerAll].join('|');if(key===clipPickerKey)return;clipPickerKey=key;const h=$('clip-picker-list');h.replaceChildren();$('clip-picker-more').textContent=clipPickerAll?'Show fewer':'Show all clips';
- for(const [heading,rows,stock] of [['Clip.Cafe · Film & TV scenes',cafeScenes,false],...(clipPickerAll||filmScenes.some(s=>s.url===src)?[['Tenor · Short reactions',filmScenes,false]]:[]),['Downloadable stock reactions',stockClips,true]]){const section=el('div');section.className='clip-picker-group';section.append(el('h4',heading));const list=el('div');list.className='clip-picker-grid';for(const s of clipOrder(rows,mood,src).slice(0,clipPickerAll?rows.length:stock?2:4)){const a=el('article');a.className='clip-option';a.dataset.selected=String(s.url===src);const label=el('small',(s.type||'reaction').toUpperCase()+(s.duration?' · '+s.duration.toFixed(1)+'s':''));a.append(label,el('strong',s.title),el('p',s.description));const actions=el('div');actions.className='scene-actions';actions.append(link(stock?'Watch / free download ↗':'Watch reaction ↗',s.url),btn(s.url===src?'Selected':'Choose clip',()=>chooseClip(s)));a.append(actions);list.append(a);}section.append(list);if(stock)section.append(link('Pexels licence and restrictions ↗','https://www.pexels.com/license/'));h.append(section);}
+ for(const [heading,rows,stock] of [['Clip.Cafe · Film & TV scenes',cafeScenes,false],...(clipPickerAll||filmScenes.some(s=>s.url===src)?[['Tenor · Short reactions',filmScenes,false]]:[]),['Downloadable stock reactions',stockClips,true]]){const section=el('div');section.className='clip-picker-group';section.append(el('h4',heading));const list=el('div');list.className='clip-picker-grid';for(const s of clipOrder(rows,mood,src).slice(0,clipPickerAll?rows.length:stock?2:4)){const a=el('article');a.className='clip-option';a.dataset.selected=String(s.url===src);const label=el('small',(s.type||'reaction').toUpperCase()+(s.duration?' · '+s.duration.toFixed(1)+'s':''));a.append(label,el('strong',s.title),el('p',s.description));const actions=el('div');actions.className='scene-actions';actions.append(link(stock?'Watch / free download ↗':'Watch reaction ↗',s.url),btn(s.url===src?'Selected':'Choose clip',()=>chooseClip(s)));a.append(actions);list.append(a);}section.append(list);if(stock)section.append(link('Pexels licence and restrictions ↗','https://www.pexels.com/license/'));else if(heading.startsWith('Clip.Cafe'))section.append(link('Find more matching scenes on Clip.Cafe ↗',cafeSearchFor(mood)));h.append(section);}
 }
 $('clip-picker-more').onclick=()=>{clipPickerAll=!clipPickerAll;renderClipPicker();};
 function syncEditor(){renderClipPicker();const src=$('source-link').value.trim(),r=$('editor-reference');r.replaceChildren();r.hidden=!sourceSafe(src);if(!r.hidden){const s=allFilmScenes.find(x=>x.url===src);r.append(el('strong',s?s.title+(s.duration?' · '+s.duration.toFixed(1)+'s':' · Scene'):'Selected source'),link('Watch exact reaction ↗',src));if(s){const hint=el('p',s.description+(s.provider==='Clip.Cafe'?' Preview the exact moment before cutting.':' Use the full matching MP4.'));hint.className='reference-note';r.append(hint);}}$('caption-count').textContent=$('caption').value.length+' / 180';$('layout-choices').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.fit===$('fit').value)));}
