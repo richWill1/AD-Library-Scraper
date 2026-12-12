@@ -65,9 +65,9 @@ $('clip').onchange=()=>{if(busy)return;if(importRequest){importRequest.abort();i
  url=URL.createObjectURL(file);v.src=url;v.load();status('Opening clip…');controls();};
 
 function videoImportUrl(value){const u=new URL(value);const host=u.hostname.toLowerCase();if(u.protocol!=='https:'||u.username||u.password||u.port||!host.includes('.')||/^[\d.]+$/.test(host)||host.endsWith('.local')||host.endsWith('.localhost'))throw Error('Use a public HTTPS video file URL.');return u;}
-function referenceOnly(u){const host=u.hostname.toLowerCase();return host==='tenor.com'||host.endsWith('.tenor.com')||! /\.(mp4|webm)$/i.test(u.pathname);}
+function referenceOnly(u){return !/\.(mp4|webm)$/i.test(u.pathname);}
 $('import-video').onclick=async()=>{if(!allowed||busy||importRequest)return;const msg=$('import-status');let controller;
-try{const u=videoImportUrl($('import-url').value.trim());if(referenceOnly(u)){const host=u.hostname.toLowerCase();const tenor=host==='tenor.com'||host.endsWith('.tenor.com');if(tenor){$('source-link').value=u.href;$('source-link').dispatchEvent(new Event('input'));}const note=tenor?'Tenor reference saved. This is not an importable video for commercial use. Upload footage cleared for your intended use, or paste an authorised direct MP4 / WebM link.':'This is a web page, not a direct MP4 or WebM file. Paste the actual video file link from an authorised source.';msg.textContent=note;status(note);return;}if(!confirm('Import this video? Only continue if you have permission or a valid legal basis to reuse the footage. This replaces any currently loaded clip.'))return;
+try{const u=videoImportUrl($('import-url').value.trim());if(referenceOnly(u)){$('source-link').value=u.href;$('source-link').dispatchEvent(new Event('input'));msg.textContent='Reference saved. Open the link, select MP4 if available, and paste the direct video file URL here.';return;}if(!confirm('Import this video? Only continue if you have permission or a valid legal basis to reuse the footage. This replaces any currently loaded clip.'))return;
  const epoch=authEpoch;controller=new AbortController();importRequest=controller;$('import-video').disabled=true;$('import-url').disabled=true;msg.textContent='Importing video…';status('Importing video…');const timer=setTimeout(()=>controller.abort(),30000);
  try{const res=await fetch(u.href,{mode:'cors',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal});
  if(!res.ok)throw Error('Could not retrieve the video ('+res.status+').');
@@ -79,8 +79,8 @@ try{const u=videoImportUrl($('import-url').value.trim());if(referenceOnly(u)){co
  const ext=u.pathname.toLowerCase().endsWith('.webm')?'webm':'mp4';const file=new File(chunks,'imported-reaction.'+ext,{type:'video/'+ext});const dt=new DataTransfer();dt.items.add(file);importRequest=null;$('clip').files=dt.files;$('clip').dispatchEvent(new Event('change'));msg.textContent='Video imported. Preview it and confirm reuse rights before export.';
  }finally{clearTimeout(timer);}
 }catch(e){if(allowed&&(!controller||importRequest===controller))msg.textContent=e.name==='AbortError'?'Import cancelled or timed out.':e instanceof TypeError?'The host may block browser downloads or redirects. Upload an authorised local copy instead.':e.message||'Import failed.';}
-finally{if(!controller||importRequest===controller){if(msg.textContent&&msg.textContent!=='Importing video…')status(msg.textContent);importRequest=null;$('import-video').disabled=busy||!allowed;$('import-url').disabled=busy||!allowed;}}};
-window.addEventListener('studio:locked',()=>{importRequest?.abort();importRequest=null;$('import-url').value='';$('import-status').textContent='Use a direct file URL from footage you have permission to reuse.';});
+finally{if(!controller||importRequest===controller){importRequest=null;$('import-video').disabled=busy||!allowed;$('import-url').disabled=busy||!allowed;}}};
+window.addEventListener('studio:locked',()=>{importRequest?.abort();importRequest=null;$('import-url').value='';$('import-status').textContent='Paste a direct MP4 or WebM video link.';});
 const zone=$('drop-zone');
 for(const event of ['dragenter','dragover'])zone.addEventListener(event,e=>{e.preventDefault();if(!busy&&allowed)zone.classList.add('dragging');});
 for(const event of ['dragleave','drop'])zone.addEventListener(event,e=>{e.preventDefault();zone.classList.remove('dragging');});
