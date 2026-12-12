@@ -7,7 +7,7 @@ let url='', output='', busy=false, allowed=false, cancelled=false, audioCtx, aud
 const status=s=>{$('status').textContent=s;};
 const fit=()=>$('fit').value;
 function lines(text, width, size) {
- ctx.font='700 '+size+'px Arial';
+ ctx.font=$('caption-weight').value+' '+size+'px Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
  const result=[];let line='';
  for(const word of text.trim().split(/\s+/)){
   if(!word)continue;
@@ -20,30 +20,26 @@ function lines(text, width, size) {
 }
 function round(x,y,w,h,r,fill){ctx.fillStyle=fill;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();}
 function paint(){
- ctx.fillStyle='#f7f7f5';ctx.fillRect(0,0,1080,1920);
- const caption=$('caption').value.trim()||'Your marketing caption';
- let font=80, words=lines(caption,900,font);
- while(words.length*font*1.13>380&&font>36){font-=2;words=lines(caption,900,font);}
- ctx.fillStyle='#111113';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='700 '+font+'px Arial';
- const lineHeight=font*1.13;
- words.forEach((line,i)=>ctx.fillText(line,540,270+(i-(words.length-1)/2)*lineHeight,900));
- const x=0,y=500,w=1080,h=1030;
- ctx.fillStyle='#111113';ctx.fillRect(x,y,w,h);
+ ctx.fillStyle='#09090b';ctx.fillRect(0,0,1080,1920);
+ ctx.textAlign='center';ctx.textBaseline='middle';
+ let target=Number($('caption-size').value)||100,font=target,words=lines($('caption').value.trim()||'Your marketing caption',970,font);
+ while(words.length*font*1.13>420&&font>36){font-=2;words=lines($('caption').value.trim()||'Your marketing caption',970,font);}
+ const lineHeight=font*1.13,y=Math.max(320,Math.ceil(words.length*lineHeight+180)),mode=fit();
+ $('size-value').textContent=font+' px'+(font<target?' (auto fit)':'');
+ ctx.fillStyle='#fff';words.forEach((line,i)=>ctx.fillText(line,540,120+(y-120)/2+(i-(words.length-1)/2)*lineHeight,970));
+ const w=1080,h=mode==='classic'?Math.min(1920-y-230,v.videoWidth&&v.videoHeight?1080*v.videoHeight/v.videoWidth:760):mode==='balanced'?Math.min(1350,1920-y):1920-y;
  if(v.readyState>=2&&v.videoWidth&&v.videoHeight){
-  const s=(fit()==='cover'?Math.max:Math.min)(w/v.videoWidth,h/v.videoHeight),vw=v.videoWidth*s,vh=v.videoHeight*s;
-  ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.drawImage(v,x+(w-vw)/2,y+(h-vh)/2,vw,vh);ctx.restore();
- }else{ctx.fillStyle='#fff';ctx.font='500 36px Arial';ctx.fillText('Your reaction clip',540,1015);}
- // Keep the brand low while leaving a small social interface safe margin.
- if(logo.complete&&logo.naturalWidth){ctx.drawImage(logo,360,1610,360,360*logo.naturalHeight/logo.naturalWidth);}else{ctx.fillStyle='#0b1734';ctx.font='700 72px Arial';ctx.fillText('AdSnoop',540,1650);}
- ctx.font='500 31px Arial';ctx.fillStyle='#4d5361';ctx.fillText('Marketing. We get it.',540,1735);
- ['#FF3D8C','#FF800D','#FFC700','#1AC76B','#296BFF','#8C54FA'].forEach((color,i)=>{ctx.fillStyle=color;ctx.fillRect(435+i*35,1780,35,7);});
+ const contain=mode==='classic',s=(contain?Math.min:Math.max)(w/v.videoWidth,h/v.videoHeight)*(contain?1:Number($('zoom').value)/100),vw=v.videoWidth*s,vh=v.videoHeight*s;
+ ctx.save();ctx.beginPath();ctx.rect(0,y,w,h);ctx.clip();ctx.drawImage(v,(w-vw)*(contain?.5:Number($('pan-x').value)/100),y+(h-vh)*(contain?.5:Number($('pan-y').value)/100),vw,vh);ctx.restore();
+ }else{ctx.fillStyle='#17171b';ctx.fillRect(0,y,w,h);ctx.fillStyle='#999';ctx.font='500 34px sans-serif';ctx.fillText('Your reaction clip',540,y+h/2);}
+ if($('branding').value==='eyes'){const by=mode==='classic'?Math.min(y+h+35,1630):1650;ctx.save();ctx.globalAlpha=.65;ctx.strokeStyle='#fff';ctx.fillStyle='#fff';ctx.lineWidth=3;for(const x of [88,114]){ctx.beginPath();ctx.arc(x,by+15,11,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.arc(x+3,by+15,4,0,Math.PI*2);ctx.fill();}ctx.restore();}
 }
 function loop(){cancelAnimationFrame(raf);paint();if(!v.paused&&!v.ended)raf=requestAnimationFrame(loop);}
 function controls(){
  const ready=allowed&&!!url&&Number.isFinite(v.duration)&&v.duration>0;
  $('preview').disabled=!ready||busy;
  $('export').disabled=!ready||busy||!$('rights').checked||!$('caption').value.trim();
- for(const id of ['clip','caption','ideas','start','end','fit','audio','rights'])$(id).disabled=busy;
+ for(const id of ['clip','caption','ideas','start','end','fit','audio','rights','caption-size','caption-weight','zoom','pan-x','pan-y','branding','source-link','post-copy'])$(id).disabled=busy;
  $('cancel').hidden=!busy;$('progress').hidden=!busy;
 }
 function clearOutput(){if(output)URL.revokeObjectURL(output);output='';$('download').hidden=true;$('download').removeAttribute('href');}
@@ -66,7 +62,7 @@ v.onloadedmetadata=()=>{$('start').value='0';$('end').value=String(Math.min(8,v.
 v.onloadeddata=paint;v.onseeked=paint;v.onerror=()=>{if(url&&!busy){status('This browser could not open the source video. Try H.264 MP4.');clearClip();}};
 logo.onload=paint;
 $('ideas').onchange=()=>{if($('ideas').value)$('caption').value=$('ideas').value;paint();controls();};
-for(const id of ['caption','fit','rights','audio'])$(id).addEventListener('input',()=>{paint();controls();});
+for(const id of ['caption','fit','rights','audio','caption-size','caption-weight','zoom','pan-x','pan-y','branding'])$(id).addEventListener('input',()=>{paint();controls();});
 $('start').onchange=()=>{if(url&&!busy){try{const [start]=trim();v.pause();void seek(start).catch(e=>status(e.message));}catch(e){status(e.message);}}};
 $('preview').onclick=async()=>{try{const [start,end]=trim();v.pause();v.muted=true;await seek(start);await v.play();loop();const tick=()=>{if(busy||v.paused)return;if(v.currentTime>=end){v.pause();paint();return;}requestAnimationFrame(tick);};tick();status('Preview playing (muted). Export can include sound.');}catch(e){status(e.message);}};
 $('cancel').onclick=()=>{cancelled=true;};
@@ -118,7 +114,7 @@ $('export').onclick=async()=>{
   if(cancelled||!allowed){status('Export cancelled.');return;}
   if(!blob.size)throw Error('No video data was recorded.');
   const ext=blob.type.includes('mp4')?'mp4':'webm';output=URL.createObjectURL(blob);
-  const a=$('download');a.href=output;a.download='adsnoop-meme-'+Date.now()+'.'+ext;a.textContent='Download '+ext.toUpperCase();a.hidden=false;status('Your '+ext.toUpperCase()+' video is ready.');
+  const a=$('download');a.href=output;a.download='adsnoop-meme-'+Date.now()+'.'+ext;a.textContent='Download '+ext.toUpperCase();a.hidden=false;status('Your '+ext.toUpperCase()+' video is ready.');window.dispatchEvent(new CustomEvent('studio:rendered',{detail:{blob,name:a.download,caption:$('caption').value,post:$('post-copy').value,source:$('source-link').value}}));
  }catch(e){status(e.message||'Could not export video.');}
  finally{
   cancelAnimationFrame(draw);v.pause();v.muted=true;
@@ -130,7 +126,7 @@ $('export').onclick=async()=>{
 };
 function load(src,attrs={}){return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.crossOrigin='anonymous';for(const [k,val] of Object.entries(attrs))s.setAttribute(k,val);s.onload=resolve;s.onerror=reject;document.head.append(s);});}
 async function check(){
- const epoch=++authEpoch;allowed=false;controls();
+ const epoch=++authEpoch;allowed=false;window.dispatchEvent(new Event('studio:locked'));controls();
  const gate=$('gate'), studio=$('studio'), sign=$('signin'), msg=$('gate-status');
  studio.hidden=true;gate.hidden=false;sign.hidden=true;
  try{
@@ -141,7 +137,7 @@ async function check(){
   if(epoch!==authEpoch)return;
   if(!r.ok||!(await r.json()).allowed){msg.textContent='Content Studio is not enabled for this account.';return;}
   if(epoch!==authEpoch)return;
-  allowed=true;gate.hidden=true;studio.hidden=false;controls();paint();
+  allowed=true;gate.hidden=true;studio.hidden=false;controls();paint();window.dispatchEvent(new CustomEvent('studio:allowed',{detail:{userId:window.Clerk.user.id}}));
  }catch{if(epoch===authEpoch)msg.textContent='Could not verify access. Reload to try again.';}
 }
 async function init(){try{
