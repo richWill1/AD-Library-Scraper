@@ -4,6 +4,7 @@ const $ = id => document.getElementById(id);
 const v=$('source'), c=$('canvas'), ctx=c.getContext('2d'), logo=new Image();
 logo.src='/brand/adsnoop-wordmark-dark.svg';
 let needsTrimReview=false,importRequest=null;
+let outputFile=null;
 let url='', output='', busy=false, allowed=false, cancelled=false, audioCtx, audioSource, raf=0, authEpoch=0;
 const status=s=>{$('status').textContent=s;};
 const fit=()=>$('fit').value;
@@ -54,13 +55,13 @@ function controls(){
  const ready=allowed&&!!url&&Number.isFinite(v.duration)&&v.duration>0;
  $('clip-duration').textContent=ready?v.duration.toFixed(1)+' sec · '+v.videoWidth+' × '+v.videoHeight:'No video loaded';
  document.querySelectorAll('[data-fit]').forEach(b=>b.disabled=busy);
- document.querySelectorAll('[data-tab],#new-meme,#caption-ideas,#back-discover').forEach(b=>b.disabled=busy);
+ document.querySelectorAll('[data-tab],#new-meme,#caption-ideas,#back-discover,#mode-video,#mode-still,#find-current-match').forEach(b=>b.disabled=busy);
  $('preview').disabled=!ready||busy;
  $('export').disabled=!ready||busy||!$('rights').checked||!$('caption').value.trim()||(needsTrimReview&&!$('trim-confirm').checked);
  for(const id of ['clip','caption','ideas','start','end','fit','audio','rights','caption-size','caption-weight','zoom','pan-x','pan-y','branding','source-link','post-copy','scrub','set-in','set-out','trim-confirm'])$(id).disabled=busy;
  $('import-video').disabled=busy||!allowed||!!importRequest;$('import-url').disabled=busy||!allowed||!!importRequest;$('cancel').hidden=!busy;$('progress').hidden=!busy;
 }
-function clearOutput(){if(output)URL.revokeObjectURL(output);output='';$('download').hidden=true;$('download').removeAttribute('href');}
+function clearOutput(){outputFile=null;$('share-video').hidden=true;if(output)URL.revokeObjectURL(output);output='';$('download').hidden=true;$('download').removeAttribute('href');}
 function resetCut(){needsTrimReview=false;$('trim-confirm').checked=false;$('trim-confirm-row').hidden=true;$('scrub-tools').hidden=true;$('cut-title').textContent='Recommended cut';$('cut-note').textContent='Upload a short reaction to use the full clip.';}
 function clearClip(){resetCut();v.pause();if(url)URL.revokeObjectURL(url);url='';v.removeAttribute('src');v.load();$('clip').value='';$('file-label').textContent='';$('rights').checked=false;clearOutput();paint();controls();}
 function trim(){
@@ -115,7 +116,7 @@ $('start').onchange=()=>{if(url&&!busy){try{const [start]=trim();v.pause();void 
 $('preview').onclick=async()=>{try{const [start,end]=trim();v.pause();v.muted=true;await seek(start);await v.play();loop();const tick=()=>{if(busy||v.paused)return;if(v.currentTime>=end){v.pause();paint();return;}requestAnimationFrame(tick);};tick();status('Preview playing (muted). Export can include sound.');}catch(e){status(e.message);}};
 $('cancel').onclick=()=>{cancelled=true;};
 function mime(){
- if(!window.MediaRecorder||!c.captureStream)throw Error('Video export is not supported in this browser.');
+ if(!window.MediaRecorder||!c.captureStream)throw Error('This browser cannot render video. Try Safari or Chrome on a supported device. Static PNG export is still available.');
  return ['video/mp4;codecs=avc1.42001f,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))||'';
 }
 $('export').onclick=async()=>{
@@ -125,6 +126,7 @@ $('export').onclick=async()=>{
   const [start,end]=trim(), type=mime();if(!type)throw Error('No supported recording format. Try Chrome or Safari.');
   busy=true;cancelled=false;controls();clearOutput();$('progress').value=0;v.pause();cancelAnimationFrame(raf);
   const includeAudio=$('audio').checked;
+  // MP4 is preferred for iPhone Photos and social apps when supported.
   if(includeAudio){
    const Audio=window.AudioContext||window.webkitAudioContext;
    if(!Audio)throw Error('Audio export is not supported in this browser. Disable original audio or try another browser.');
@@ -162,7 +164,7 @@ $('export').onclick=async()=>{
   if(cancelled||!allowed){status('Export cancelled.');return;}
   if(!blob.size)throw Error('No video data was recorded.');
   const ext=blob.type.includes('mp4')?'mp4':'webm';output=URL.createObjectURL(blob);
-  const a=$('download');a.href=output;a.download='adsnoop-meme-'+Date.now()+'.'+ext;a.textContent='Download '+ext.toUpperCase();a.hidden=false;status('Your '+ext.toUpperCase()+' video is ready.');window.dispatchEvent(new CustomEvent('studio:rendered',{detail:{blob,name:a.download,caption:$('caption').value,post:$('post-copy').value,source:$('source-link').value}}));
+  const a=$('download');a.href=output;a.download='adsnoop-meme-'+Date.now()+'.'+ext;a.textContent='Download '+ext.toUpperCase();a.hidden=false;outputFile=new File([blob],a.download,{type:blob.type});try{$('share-video').hidden=!(navigator.share&&navigator.canShare?.({files:[outputFile]}));}catch{$('share-video').hidden=true;}status('Your '+ext.toUpperCase()+' video is ready.');window.dispatchEvent(new CustomEvent('studio:rendered',{detail:{blob,name:a.download,caption:$('caption').value,post:$('post-copy').value,source:$('source-link').value}}));
  }catch(e){status(e.message||'Could not export video.');}
  finally{
   cancelAnimationFrame(draw);v.pause();v.muted=true;
@@ -172,6 +174,7 @@ $('export').onclick=async()=>{
   busy=false;controls();paint();
  }
 };
+$('share-video').onclick=async()=>{if(!allowed||busy||!outputFile)return;try{await navigator.share({files:[outputFile]});}catch(e){if(e.name!=='AbortError')status('Sharing unavailable. Use Download instead.');}};
 function load(src,attrs={}){return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.crossOrigin='anonymous';for(const [k,val] of Object.entries(attrs))s.setAttribute(k,val);s.onload=resolve;s.onerror=reject;document.head.append(s);});}
 async function check(){
  const epoch=++authEpoch;allowed=false;window.dispatchEvent(new Event('studio:locked'));controls();
@@ -200,5 +203,6 @@ async function init(){try{
  await check();
  }catch{$('gate-status').textContent='Sign-in is temporarily unavailable.';}}
  addEventListener('pagehide',()=>{cancelled=true;v.pause();if(url)URL.revokeObjectURL(url);if(output)URL.revokeObjectURL(output);});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&busy){cancelled=true;status('Export interrupted. Keep this page visible and try again.');}});
  paint();void init();
 })();
