@@ -4,7 +4,7 @@ Route: /workspace/content-studio. The private workspace shows a Content Studio l
 
 ## Enable for an owner
 
-In the relevant Render service's private environment settings, set CONTENT_STUDIO_OWNER_IDS to a comma-separated list of approved Clerk user IDs (user_...). Obtain the exact ID from the Clerk dashboard, not an email address. The existing Clerk configuration must be enabled. Missing or invalid configuration denies access. The access endpoint verifies the current Clerk session using the existing server-side verifier and checks the owner allowlist. The static shell and JavaScript contain no private data; browser-only functionality is not an enforceable entitlement boundary. Do not store secrets or private assets in public files.
+In Render private environment settings, set CONTENT_STUDIO_OWNER_EMAIL to the owner's verified primary Clerk email, or CONTENT_STUDIO_OWNER_IDS to an explicit comma-separated list of Clerk user IDs (user_...). The ID allowlist takes precedence. The email bootstrap verifies the signed-in user's current primary email against Clerk's server-side user record and denies unverified, banned or locked accounts. Never commit the owner email or credentials. The existing Clerk configuration must be enabled. Missing or invalid configuration denies access. The access endpoint verifies the current Clerk session using the existing server-side verifier and checks the owner allowlist. The static shell and JavaScript contain no private data; browser-only functionality is not an enforceable entitlement boundary. Do not store secrets or private assets in public files.
 
 ## Workflow
 
