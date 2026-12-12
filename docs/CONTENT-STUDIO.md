@@ -1,6 +1,6 @@
 # Private Content Studio (beta)
 
-Route: /workspace/content-studio. This is intentionally not linked from public navigation and does not change the existing Business Portal visibility.
+Route: /workspace/content-studio. The private workspace shows a Content Studio link only after the server confirms owner access. It is intentionally not linked from public navigation and does not change the existing Business Portal visibility.
 
 ## Enable for an owner
 
@@ -19,4 +19,6 @@ Select locally stored footage you have permission or a valid legal basis to reus
 - Check npm run typecheck, npm test and npm run build on the feature branch before enabling.
 - Validate real social-platform upload compatibility; MediaRecorder outputs are browser-dependent.
 
-Not included: automatic movie downloads, paid provider integration, persistent clip library, batch export, scheduling, guaranteed H.264 MP4 encoding or public user access. These require separate testing and, for footage sourcing, suitable reuse rights. No deployment or paid resource creation is part of this branch.
+The web adaptation includes all 60 original captions, topic filters, favourites, dismissals, reaction search links, optional live Pexels search, adjustable caption size/weight, framing, subtle eyes, an IndexedDB finished-video library and per-channel manual publishing queue. Pexels keys are supplied per request over HTTPS and are not persisted; the owner-only proxy uses a fixed upstream and rate limit. Film searches open source pages; downloading and importing footage remains manual. Browser storage is scoped to the signed-in user ID and website origin; Chrome extension storage does not migrate, videos do not sync between devices, and users should download backups. Not included: automatic movie downloads, unlimited generated jokes, cloud library, batch export, automatic publishing or scheduling, guaranteed H.264 MP4 encoding or public user access. These require separate testing and, for footage sourcing, suitable reuse rights. No deployment or paid resource creation is part of this branch.
+
+Additional checks: verify 60 captions, daily idea rotation and filters, saved/dismissed ideas, actual Pexels search with valid key, owner denial for stock endpoint, local video and publishing queue persistence, sign-out and account switching, MP4 upload compatibility. JS syntax and control ID checks performed; full build and browser tests pending.
