@@ -55,7 +55,7 @@ function controls(){
  const ready=allowed&&!!url&&Number.isFinite(v.duration)&&v.duration>0;
  $('clip-duration').textContent=ready?v.duration.toFixed(1)+' sec · '+v.videoWidth+' × '+v.videoHeight:'No video loaded';
  document.querySelectorAll('[data-fit]').forEach(b=>b.disabled=busy);
- document.querySelectorAll('[data-tab],#new-meme,#caption-ideas,#back-discover,#mode-video,#mode-still,#find-current-match').forEach(b=>b.disabled=busy);
+ document.querySelectorAll('[data-tab],#new-meme,#mobile-new-content,#mobile-more,#caption-ideas,#back-discover,#mode-video,#mode-still,#find-current-match').forEach(b=>b.disabled=busy);
  $('preview').disabled=!ready||busy;
  $('export').disabled=!ready||busy||!$('rights').checked||!$('caption').value.trim()||(needsTrimReview&&!$('trim-confirm').checked);
  for(const id of ['clip','caption','ideas','start','end','fit','audio','rights','caption-size','caption-weight','zoom','pan-x','pan-y','branding','source-link','post-copy','scrub','set-in','set-out','trim-confirm'])$(id).disabled=busy;
