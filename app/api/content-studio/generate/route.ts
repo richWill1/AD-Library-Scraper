@@ -109,7 +109,7 @@ async function generatePublishing(caption:string,post:string){
  const parsed=JSON.parse(raw);const publishing:Record<string,{caption:string;hashtags:string}>={};
  for(const [key,name,maxLength,maxTags] of [['tiktok','TikTok',180,5],['reels','Instagram Reels',320,5],['stories','Instagram Stories',85,2]] as const){
  const p=parsed[key];if(!p||typeof p.caption!=='string'||!p.caption.trim()||p.caption.length>maxLength||!Array.isArray(p.hashtags))return reply({error:'Invalid publishing details. Try again.'},502);
- const tags=p.hashtags.filter((x:unknown):x is string=>typeof x==='string'&&/^#[A-Za-z0-9_]{1,40}$/.test(x)&&!/^#(adsnoop|fyp|viral|foryou|foryoupage)$/i.test(x));
+ const tags: string[]=(p.hashtags as unknown[]).filter((x:unknown):x is string=>typeof x==='string'&&/^#[A-Za-z0-9_]{1,40}$/.test(x)&&!/^#(adsnoop|fyp|viral|foryou|foryoupage)$/i.test(x));
  publishing[name]={caption:p.caption.trim(),hashtags:tags.filter((tag,i)=>tags.findIndex(t=>t.toLowerCase()===tag.toLowerCase())===i).slice(0,maxTags).join(' ')};
  }
  return reply({publishing});
