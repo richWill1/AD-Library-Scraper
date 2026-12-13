@@ -159,3 +159,6 @@ body{background:var(--paper);color:var(--ink);font-family:Inter,-apple-system,Bl
  .mobile-studio-nav button:focus-visible{outline:2px solid #296bff;outline-offset:-2px}
 }
 @media(max-width:350px){.mobile-tab-bar button{font-size:10px}}
+
+.mobile-plan-current{display:none}
+@media(max-width:760px){.mobile-plan-current{display:block;padding:14px 16px;background:#fff;border:1px solid var(--line);border-radius:12px;margin:0 0 14px}.mobile-plan-current strong{font-size:19px;letter-spacing:-.025em}.mobile-plan-current p{font-size:13px;color:var(--muted);margin:4px 0 0}.plan-days button[data-today=true]:not([aria-pressed=true]){border-color:#111113}.plan-days button[data-today=true]::after{content:'Today';display:block;font-size:10px;margin-top:3px}.plan-days button{min-height:52px}}
