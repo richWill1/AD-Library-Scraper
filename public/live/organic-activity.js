@@ -338,7 +338,10 @@
   window.renderOrganicActivity = (panel, brand, page, website, officialHandle, section, userId = '', category = '') => {
     selectedSection = section;
     const accountKey = JSON.stringify([userId, page]);
-    const key = [accountKey, brand, website, officialHandle, section].join('|');
+    const watched = window.adsnoopPrivate?.watchFor?.(userId,page);
+    const watchedHandle = watched?.instagram || '';
+    if(watched?.name) brand=watched.name;
+    const key = [accountKey, brand, website, officialHandle, section, watchedHandle].join('|');
     if (panel.dataset.brand === key && panel.childElementCount) return;
     panel.dataset.brand = key;
     panel.replaceChildren();
@@ -387,7 +390,7 @@
     let baseSuggestions = null; // suggestions to restore when the search box is cleared
     let match = null;          // trusted match from the server, if any
     let active = null;         // {handle, igId, source, scope, region, evidence}
-    let override = savedOverride(accountKey, page, userId);
+    let override = savedOverride(accountKey, page, userId) || (watchedHandle ? {handle:watchedHandle,workspace:true} : null);
 
     function showIdentity(profile) {
       identity.replaceChildren();
@@ -405,7 +408,7 @@
       line.append(external('@' + active.handle + ' ↗', profileUrl(active.handle), 'oa-handle'));
       const scope = scopeLabel(active);
       if (active.scope === 'regional') line.append(node('span', scope, 'oa-tag oa-tag-region'));
-      const source = {user: 'Chosen by you', curated: 'Confirmed match', website: 'Linked from the brand’s website', instagram: 'Profile links to the brand’s website', page: 'Linked to their Facebook Page', suggestion: 'Suggested match'}[active.source] || '';
+      const source = {workspace:'Saved in your workspace',user: 'Chosen by you', curated: 'Confirmed match', website: 'Linked from the brand’s website', instagram: 'Profile links to the brand’s website', page: 'Linked to their Facebook Page', suggestion: 'Suggested match'}[active.source] || '';
       if (source) line.append(node('span', source, 'oa-tag' + (active.source === 'user' ? ' oa-tag-user' : '')));
       text.append(line);
       if (profile) text.append(node('small', (profile.name || profile.username) + ' · ' + number(profile.followers_count) + ' followers · ' + number(profile.media_count) + ' posts'));
@@ -671,7 +674,7 @@
       identity.replaceChildren(node('span', 'Instagram profile', 'oa-muted-text'));
       // A person's own choice loads straight away; the trusted match arrives
       // alongside it for the reset option and suggestions.
-      if (override) { active = {...override, ...scopeOfLocal(override.handle), source: 'user'}; void load(); }
+      if (override) { active = {...override, ...scopeOfLocal(override.handle), source: override.workspace ? 'workspace' : 'user'}; void load(); }
       match = await readMatch(page, brand, website, category);
       if (!alive()) return;
       if (!match) {

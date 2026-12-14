@@ -12,7 +12,7 @@ const entries=kind=>(snapshot?.entries||[]).filter(e=>(!projectId||e.project_id=
 const button=(label,action,extra='',style='secondary')=>`<button type="button" class="pw-button ${style}" data-pw="${action}" ${extra}>${esc(label)}</button>`;
 const link=(label,path)=>`<a class="pw-button secondary" href="${esc(path)}">${esc(label)}</a>`;
 function notify(message){let el=$('pw-notice');if(!el){el=document.createElement('div');el.id='pw-notice';el.setAttribute('role','status');el.setAttribute('aria-live','polite');document.body.append(el);}el.textContent=message;el.classList.add('visible');clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>el.classList.remove('visible'),6500);}
-function rememberProject(){try{sessionStorage.setItem(activeKey(),projectId);}catch{}}
+function rememberProject(){try{sessionStorage.setItem(activeKey(),projectId);if(projectId&&standalone)localStorage.setItem(activeKey(),projectId);}catch{}}
 function emitSaved(){window.dispatchEvent(new CustomEvent('adsnoop:workspace-updated',{detail:{ads:entries('ad')}}));}
 function selectProject(id){projectId=snapshot?.projects.some(p=>p.id===id)?id:snapshot?.projects[0]?.id||'';rememberProject();sidebar();context();emitSaved();if(standalone)render();}
 function readView(){if(portal){view='publishing';return;}const params=new URLSearchParams(location.search);view=['overview','projects','saved','collections','competitors','history','briefs','publishing','settings'].includes(params.get('view'))?params.get('view'):'overview';}
@@ -73,7 +73,7 @@ async function setAuth(value){
  if(portal)portalAuthReady=true;
  epoch++;identity=user;studioOwner=false;snapshot=null;loading=false;projectId='';collectionFilter='';query='';pendingAd=null;pendingCompetitor=null;emitSaved();$('pw-dialog')?.close();
  if(standalone){$('pw-main').innerHTML='<p role="status">Opening your private workspace…</p>';const el=$('pw-account');el.replaceChildren();if(user){const mount=document.createElement('div');el.append(mount);window.Clerk?.mountUserButton(mount);}else el.innerHTML=button('Sign in','signin');}
- try{projectId=sessionStorage.getItem(activeKey())||'';}catch{}
+ try{projectId=(standalone&&new URLSearchParams(location.search).get('project'))||sessionStorage.getItem(activeKey())||localStorage.getItem(activeKey())||'';}catch{}
  sidebar();context();if(portal){render();return;}if(user){const studioEpoch=epoch;void (async()=>{try{const token=await value?.token();if(!token)return;const r=await fetch('/api/content-studio/access',{headers:{Authorization:'Bearer '+token},cache:'no-store'});if(studioEpoch===epoch&&r.ok&&(await r.json()).allowed===true&&studioEpoch===epoch){studioOwner=true;sidebar();}}catch{}})();await refresh();try{const pending=JSON.parse(sessionStorage.getItem('adsnoop-pending-ad')||'null');if(pending&&/^\d{1,30}$/.test(pending.id))await saveAd(pending);const comp=JSON.parse(sessionStorage.getItem('adsnoop-pending-competitor')||'null');if(comp&&/^\d{1,30}$/.test(comp.id))await saveCompetitor(comp);}catch{}}else if(standalone)render();
 }
 function authGate(){if(identity)return false;auth?.signup?.();notify('Create a free workspace to save inspiration, organise competitors and resume your research.');return true;}
@@ -100,7 +100,7 @@ function entryCard(e){
  else if(e.kind==='competitor')content=`<p class="pw-muted">Meta Page ${esc(d.pageId)} · Added by you</p><p>${d.instagram?`<a href="https://www.instagram.com/${esc(d.instagram)}/" target="_blank" rel="noopener noreferrer">@${esc(d.instagram)}</a>`:""}</p>`;
  else content=`<div class="pw-copy">${esc(d.content||'Add your audience, objective, hook, proof and next step.')}</div>`;
  const href=e.kind==='ad'?d.sourceUrl:e.kind==='research'?d.path:e.kind==='competitor'?`/paid-media/${d.pageId}/meta/ads`:'';
- return `<article class="pw-entry">${thumb}<time datetime="${esc(e.created_at)}">${new Date(e.created_at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}</time><h3>${esc(title)}</h3>${content}<div class="pw-actions">${e.kind==="competitor"?link("Organic Instagram",`/organic-social/${encodeURIComponent(d.pageId)}/instagram`):""}${href?`<a class="pw-button secondary" href="${esc(href)}"${e.kind==='ad'?' target="_blank" rel="noopener noreferrer"':''}>${e.kind==='research'?'Resume research':e.kind==='ad'?'View on Meta ↗':'Research ads'}</a>`:''}${e.kind==='collection'?button('Open collection','open-collection',`data-id="${e.id}"`):''}${button(e.kind==='ad'?'Notes':'Edit','edit-entry',`data-id="${e.id}"`)}${e.kind==='brief'?button('Export','export-brief',`data-id="${e.id}"`):''}${button('Remove','delete-entry',`data-id="${e.id}"`,'danger')}</div></article>`;
+ return `<article class="pw-entry">${thumb}<time datetime="${esc(e.created_at)}">${new Date(e.created_at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}</time><h3>${esc(title)}</h3>${content}<div class="pw-actions">${e.kind==="competitor"?link("Organic Instagram",`/organic-social/${encodeURIComponent(d.name.toLowerCase().replace(/[^a-z0-9]+/g,"-"))}-${encodeURIComponent(d.pageId)}/instagram`):""}${href?`<a class="pw-button secondary" href="${esc(href)}"${e.kind==='ad'?' target="_blank" rel="noopener noreferrer"':''}>${e.kind==='research'?'Resume research':e.kind==='ad'?'View on Meta ↗':'Research ads'}</a>`:''}${e.kind==='collection'?button('Open collection','open-collection',`data-id="${e.id}"`):''}${button(e.kind==='ad'?'Notes':'Edit','edit-entry',`data-id="${e.id}"`)}${e.kind==='brief'?button('Export','export-brief',`data-id="${e.id}"`):''}${button('Remove','delete-entry',`data-id="${e.id}"`,'danger')}</div></article>`;
 }
 function localAds(){const rows=new Map();for(const key of ['adsnoop-live-preview-saved-v1','research-board-v2'])try{const data=JSON.parse(localStorage.getItem(key)||'[]');for(const ad of Array.isArray(data)?data:[])if(ad&&/^\d{1,30}$/.test(ad.id)&&typeof ad.copy==='string')rows.set(ad.id,ad);}catch{}return [...rows.values()];}
 function render(){
@@ -173,6 +173,6 @@ async function start(){
   const update=({user})=>setAuth({userId:user?.id||'',token:()=>window.Clerk.session?.getToken(),signup:()=>window.Clerk.openSignUp({}),signin:()=>window.Clerk.openSignIn({})});window.Clerk.addListener(update);await update({user:window.Clerk.user});
  }catch{render();notify('Sign-in is temporarily unavailable. Please try again shortly.');}
 }
-window.adsnoopPrivate={setAuth,saveAd,saveResearch,saveCompetitor,isEnabled:()=>enabled,tracked:()=>entries('competitor'),saved:()=>entries('ad'),getProjectId:()=>projectId};
+window.adsnoopPrivate={setAuth,saveAd,saveResearch,saveCompetitor,isEnabled:()=>enabled,watchFor:(user,page)=>enabled&&identity&&identity===user&&projectId?entries("competitor").find(e=>e.data.pageId===String(page))?.data:null,tracked:()=>entries('competitor'),saved:()=>entries('ad'),getProjectId:()=>projectId};
 void start();
 })();
