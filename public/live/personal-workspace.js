@@ -72,11 +72,34 @@ function toggleBrandMenu(force,anchor){
   (menu.querySelector('[data-brand-search]')||menu.querySelector('[aria-checked="true"]'))?.focus();}
 }
 function context(){
- if(standalone)return;let bar=$('pw-context');if(!enabled){bar?.remove();return;}
- if(!bar){bar=document.createElement('div');bar.id='pw-context';bar.className='pw-context';document.querySelector('.topnav')?.after(bar);}
- const back='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
- bar.innerHTML=identity?`<a class="pw-context-back" href="${project()?'/workspace?project='+encodeURIComponent(projectId):'/workspace'}">${back}<span>Back to ${project()?`<b>${esc(project().data.name)}</b> workspace`:'your workspace'}</span></a>${snapshot?.projects.length?`<span class="pw-context-tools"><label class="pw-context-brand"><span class="pw-context-label">Save to</span><select id="pw-context-project" aria-label="Brand to save research to">${snapshot.projects.map(p=>`<option value="${p.id}"${p.id===projectId?' selected':''}>${esc(p.data.name)}</option>`).join('')}</select></label><button class="pw-context-save" data-pw="save-research">Save research</button></span>`:'<span class="pw-context-label">Create a brand in your workspace to save research</span>'}`:`<span>Great ads deserve a second look. Save inspiration and pick up your research on any device.</span><button data-pw="signup">Create your free workspace</button>`;
+ // Signed-in users get a compact workspace menu at the top right of the header.
+ // Signed-out visitors see nothing extra: the header's own Sign in button is enough.
+ if(standalone)return;$('pw-context')?.remove();
+ let wrap=$('pw-menu');
+ if(!enabled||!identity){wrap?.remove();return;}
+ if(!wrap){const acct=$('acct'),host=acct?.parentElement||document.querySelector('.topnav .nav-in');if(!host)return;wrap=document.createElement('div');wrap.id='pw-menu';wrap.className='pw-menu';if(acct)acct.before(wrap);else host.append(wrap);}
+ const open=wrap.classList.contains('open'),switching=wrap.dataset.switching==='1',p=project(),brands=snapshot?.projects||[];
+ const n=p?competitorCount(p.id):0,research=(()=>{try{return window.adsnoopResearchContext?.()||null;}catch{return null;}})();
+ const target=research?.name||research?.query||'';
+ const nav=(name,label,key)=>`<a class="pw-mi" role="menuitem" href="${esc(workspaceUrl(key))}">${icon(name,18)}<span>${esc(label)}</span></a>`;
+ const head=p?`<button type="button" class="pw-mh" data-pw-switch aria-expanded="${switching}"${brands.length>1?'':' disabled'}>${brandMark(p)}<span class="pw-mh-text"><b>${esc(p.data.name)}</b><small>${n} competitor${n===1?'':'s'} tracked</small></span>${brands.length>1?`<span class="pw-mh-swap">${switching?'Done':'Switch'}</span>`:''}</button>`
+  :`<div class="pw-mh"><span class="pw-mh-text"><b>Your workspace</b><small>Add a brand to start tracking</small></span></div>`;
+ const list=switching?`<div class="pw-ml" role="group" aria-label="Choose brand">${brands.map(x=>`<button type="button" class="pw-mi${x.id===projectId?' on':''}" data-pw-pick="${x.id}" aria-pressed="${x.id===projectId}">${brandMark(x,'small')}<span>${esc(x.data.name)}</span>${x.id===projectId?icon('check',16):''}</button>`).join('')}</div>`:'';
+ const save=!p?`<button type="button" class="pw-msave" data-pw="new-project">${icon('plus',17)}<span>Add your first brand</span></button>`
+  :target?`<button type="button" class="pw-msave" data-pw="save-research">${icon('saved',17)}<span>Save “${esc(target)}” research</span></button><p class="pw-mhint">Saves to ${esc(p.data.name)}</p>`
+  :`<p class="pw-mhint pw-mhint-solo">${icon('saved',15)}Search a brand to save your research.</p>`;
+ wrap.innerHTML=`<button type="button" class="pw-menu-toggle" data-pw-menu aria-label="${open?'Close':'Open'} workspace menu" aria-haspopup="menu" aria-expanded="${open}" aria-controls="pw-menu-panel"><span></span><span></span><span></span></button>`+
+ `<div class="pw-menu-panel" id="pw-menu-panel" role="menu">${head}${list}<nav class="pw-mnav" aria-label="Workspace">${nav('home','Workspace home','home')}${nav('feed','Creative feed','feed')}${nav('competitors','Competitors','competitors')}${nav('saved','Saved','saved')}</nav><div class="pw-mfoot">${save}</div></div>`;
 }
+function toggleWorkspaceMenu(force,keyboard){const wrap=$('pw-menu');if(!wrap)return;const show=force??!wrap.classList.contains('open');if(show){wrap.dataset.switching='';wrap.classList.add('open');context();if(keyboard)wrap.querySelector('.pw-menu-panel a, .pw-menu-panel button:not([disabled])')?.focus({preventScroll:true});}else{wrap.classList.remove('open');const t=wrap.querySelector('[data-pw-menu]');t?.setAttribute('aria-expanded','false');t?.setAttribute('aria-label','Open workspace menu');}}
+document.addEventListener('click',e=>{
+ if(e.target.closest('[data-pw-menu]')){toggleWorkspaceMenu(undefined,e.detail===0);return;}
+ const wrap=$('pw-menu');if(!wrap?.classList.contains('open'))return;
+ if(e.target.closest('[data-pw-switch]')){wrap.dataset.switching=wrap.dataset.switching==='1'?'':'1';context();wrap.querySelector('[data-pw-switch]')?.focus();return;}
+ const pick=e.target.closest('[data-pw-pick]');if(pick){wrap.dataset.switching='';if(pick.dataset.pwPick!==projectId){selectProject(pick.dataset.pwPick);notify('Switched to '+project()?.data.name+'.');}else context();return;}
+ if(!e.target.closest('#pw-menu-panel')||e.target.closest('a,[data-pw]'))toggleWorkspaceMenu(false);
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('pw-menu')?.classList.contains('open')){toggleWorkspaceMenu(false);document.querySelector('[data-pw-menu]')?.focus();}});
 async function request(command){
  const token=await auth?.token();if(!token)throw Error('Sign in again to access your workspace.');
  const r=await fetch('/api/workspace',{method:command?'POST':'GET',headers:{Authorization:'Bearer '+token,...(command?{'Content-Type':'application/json'}:{})},body:command?JSON.stringify(command):undefined,cache:'no-store',signal:AbortSignal.timeout(20000)});const data=await r.json();if(!r.ok){const e=Error(data.error||'Your changes could not be saved.');e.code=data.code;throw e;}return data;
