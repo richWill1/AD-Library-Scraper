@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const standalone=document.body.hasAttribute('data-private-workspace');
 const portal=standalone&&/^\/portal\/?$/.test(location.pathname);
-let workspaceAvailable=false, portalAuthReady=false, studioOwner=false;
+let pilot=false,accessVersion=0,workspaceAvailable=false, portalAuthReady=false, studioOwner=false;
 let enabled=false,identity='',auth=null,snapshot=null,loading=false,busy=false,epoch=0,view='overview',query='',collectionFilter='',noticeTimer=0,pendingAd=null,pendingCompetitor=null;
 const activeKey=()=>`adsnoop-active-project-${identity}`;
 let projectId='';
@@ -37,7 +37,7 @@ function sidebar(){
 function context(){
  if(standalone)return;let bar=$('pw-context');if(!enabled){bar?.remove();return;}
  if(!bar){bar=document.createElement('div');bar.id='pw-context';bar.className='pw-context';document.querySelector('.topnav')?.after(bar);}
- bar.innerHTML=identity?`<span>${project()?`Saving to <b>${esc(project().data.name)}</b>`:'Create a project to organise your research'}</span><span>${snapshot?.projects.length?`<select id="pw-context-project" aria-label="Project for saved research">${snapshot.projects.map(p=>`<option value="${p.id}"${p.id===projectId?' selected':''}>${esc(p.data.name)}</option>`).join('')}</select> `:''}<button data-pw="save-research">Save research</button> <a href="/workspace">Open workspace ↗</a></span>`:`<span>Great ads deserve a second look. Save inspiration and pick up your research on any device.</span><button data-pw="signup">Create your free workspace</button>`;
+ bar.innerHTML=identity?`<span>${project()?`Saving to <b>${esc(project().data.name)}</b>`:'Create a project to organise your research'}</span><span>${snapshot?.projects.length?`<select id="pw-context-project" aria-label="Project for saved research">${snapshot.projects.map(p=>`<option value="${p.id}"${p.id===projectId?' selected':''}>${esc(p.data.name)}</option>`).join('')}</select> `:''}<button data-pw="save-research">Save research</button> <a href="/workspace">Brand workspace ↗</a></span>`:`<span>Great ads deserve a second look. Save inspiration and pick up your research on any device.</span><button data-pw="signup">Create your free workspace</button>`;
 }
 async function request(command){
  const token=await auth?.token();if(!token)throw Error('Sign in again to access your workspace.');
@@ -49,7 +49,27 @@ async function mutate(command){
  try{const data=await request(command);if(version!==epoch)throw Error('Your signed-in account changed. Reopen the workspace.');snapshot=data;projectId=snapshot.projects.some(p=>p.id===projectId)?projectId:snapshot.projects[0]?.id||'';rememberProject();sidebar();context();if(standalone)render();window.dispatchEvent(new CustomEvent('adsnoop:workspace-updated',{detail:{ads:entries('ad')}}));return data.result;}catch(e){if(e.code==='CONFLICT')await refresh();throw e;}finally{busy=false;}
 }
 async function setAuth(value){
- auth=value;if(!enabled)return;const user=value?.userId||'';if(user===identity&&(snapshot||loading||portalAuthReady))return;
+ auth=value;
+ if(pilot&&!portal){
+  const version=++accessVersion;
+  let allowed=false;
+  try{
+   const token=value?.userId&&await value.token();
+   if(token){
+    const r=await fetch('/api/content-studio/access',{headers:{Authorization:'Bearer '+token},cache:'no-store'});
+    allowed=r.ok&&(await r.json()).allowed===true;
+   }
+  }catch{}
+  if(version!==accessVersion)return;
+  enabled=workspaceAvailable=allowed;
+  if(!allowed){
+   epoch++;identity='';snapshot=null;projectId='';loading=false;studioOwner=false;
+   $('pw-dialog')?.close();sidebar();context();emitSaved();
+   if(standalone){render();if(!value?.userId)$('pw-main').innerHTML=empty('Private brand workspace','Sign in with your pilot account.')+button('Sign in','signin');}
+   return;
+  }
+ }
+ if(!enabled)return;const user=value?.userId||'';if(user===identity&&(snapshot||loading||portalAuthReady))return;
  if(portal)portalAuthReady=true;
  epoch++;identity=user;studioOwner=false;snapshot=null;loading=false;projectId='';collectionFilter='';query='';pendingAd=null;pendingCompetitor=null;emitSaved();$('pw-dialog')?.close();
  if(standalone){$('pw-main').innerHTML='<p role="status">Opening your private workspace…</p>';const el=$('pw-account');el.replaceChildren();if(user){const mount=document.createElement('div');el.append(mount);window.Clerk?.mountUserButton(mount);}else el.innerHTML=button('Sign in','signin');}
@@ -65,7 +85,7 @@ function dialog(title,html,onSubmit,label='Save'){
 }
 function editProject(id){if(authGate())return;const p=snapshot?.projects.find(p=>p.id===id);dialog(p?'Edit project':'A home for your next great idea',field('name','Brand or client name',p?.data.name,'text',120)+field('website','Website',p?.data.website,'url',500)+field('industry','Industry',p?.data.industry,'text',120)+field('description','About the brand',p?.data.description,'textarea',3000)+field('audience','Target audience',p?.data.audience,'textarea',2000)+field('positioning','Brand positioning',p?.data.positioning,'textarea',2000)+field('logo','Logo URL (optional)',p?.data.logo,'url',500),async data=>{const result=await mutate({action:p?'project.update':'project.create',id:p?.id,revision:p?.revision,data});selectProject(result.id);if(pendingAd){const ad=pendingAd;pendingAd=null;try{await saveAd(ad);}catch(err){pendingAd=ad;notify(err.message);}}if(pendingCompetitor){const comp=pendingCompetitor;pendingCompetitor=null;try{await saveCompetitor(comp);}catch(err){pendingCompetitor=comp;notify(err.message);}}notify(p?'Project updated.':'Your project is ready.');},p?'Save changes':'Create project');}
 function editEntry(kind,id){if(authGate())return;if(!project()){editProject();return;}const e=snapshot?.entries.find(e=>e.id===id),d=e?.data||{};
- const fields=kind==='competitor'?field('name','Competitor name',d.name)+field('pageId','Meta Page ID',d.pageId)+field('website','Website (optional)',d.website,'url',500):kind==='research'?field('name','Session name',d.name)+field('query','Advertiser or research query',d.query)+field('pageId','Meta Page ID (optional)',d.pageId)+field('notes','Research notes',d.notes,'textarea',5000):kind==='ad'?field('notes','Private notes',d.notes,'textarea',5000):kind==='brief'?field('name','Brief name',d.name)+field('content','Creative brief',d.content,'textarea',24000):field('name','Collection name',d.name)+field('description','What belongs here?',d.description,'textarea',2000);
+ const fields=kind==='competitor'?field('name','Competitor name',d.name)+field('pageId','Meta Page ID',d.pageId)+field('instagram','Instagram handle (optional)',d.instagram,'text',31)+field('website','Website (optional)',d.website,'url',500):kind==='research'?field('name','Session name',d.name)+field('query','Advertiser or research query',d.query)+field('pageId','Meta Page ID (optional)',d.pageId)+field('notes','Research notes',d.notes,'textarea',5000):kind==='ad'?field('notes','Private notes',d.notes,'textarea',5000):kind==='brief'?field('name','Brief name',d.name)+field('content','Creative brief',d.content,'textarea',24000):field('name','Collection name',d.name)+field('description','What belongs here?',d.description,'textarea',2000);
  dialog(`${e?'Edit':'New'} ${kind==='ad'?'ad notes':kind}`,fields,async values=>{await mutate({action:e?'entry.update':'entry.create',id:e?.id,revision:e?.revision,kind,projectId,data:{...d,...values}});notify('Saved to your private workspace.');});
 }
 function confirmDelete(type,id){const e=(type==='project'?snapshot.projects:snapshot.entries).find(e=>e.id===id);if(!e)return;dialog(`Delete ${type==='project'?'project':e.kind}?`,`<p>${type==='project'?'This deletes the project and all of its saved ads, collections, competitors, research and briefs.':'This removes this item from your workspace.'}</p><p><b>${esc(e.data.name||e.data.title||e.data.pageName||'Saved ad')}</b></p>`,async()=>{await mutate({action:type==='project'?'project.delete':'entry.delete',id,revision:e.revision});notify('Deleted.');},'Delete');}
@@ -77,10 +97,10 @@ function entryCard(e){
  if(e.kind==='ad')content=`<span class="pw-tag">${esc(d.pageName||'Meta advertiser')}</span><div class="pw-copy">${esc(d.copy||'Open the original ad for its creative.')}</div><p class="pw-muted">UK reach: ${d.reach==null?'Unavailable':Number(d.reach).toLocaleString('en-GB')} · ${esc(d.format||'Format unavailable')}</p>${d.notes?`<p class="pw-copy">${esc(d.notes)}</p>`:''}<div class="pw-collection-list">${collections.filter(c=>member.includes(c.id)).map(c=>`<button data-pw="collection-remove" data-id="${e.id}" data-collection="${c.id}" aria-label="Remove from ${esc(c.data.name)}">${esc(c.data.name)} ×</button>`).join('')}</div>${collections.some(c=>!member.includes(c.id))?`<label class="pw-muted">Add to collection <select data-pw-add-collection="${e.id}" aria-label="Add saved ad to collection"><option value="">Choose collection…</option>${collections.filter(c=>!member.includes(c.id)).map(c=>`<option value="${c.id}">${esc(c.data.name)}</option>`).join('')}</select></label>`:''}`;
  else if(e.kind==='collection')content=`<p class="pw-copy">${esc(d.description||'Ideas that belong together.')}</p><p class="pw-muted">${snapshot.memberships.filter(m=>m.collection_id===e.id).length} saved ads</p>`;
  else if(e.kind==='research')content=`<p class="pw-copy">${esc(d.query)}${d.notes?'\n\n'+esc(d.notes):''}</p><p class="pw-muted">Resumes a fresh search. Earlier results may have changed.</p>`;
- else if(e.kind==='competitor')content=`<p class="pw-muted">Meta Page ${esc(d.pageId)} · Added by you</p>`;
+ else if(e.kind==='competitor')content=`<p class="pw-muted">Meta Page ${esc(d.pageId)} · Added by you</p><p>${d.instagram?`<a href="https://www.instagram.com/${esc(d.instagram)}/" target="_blank" rel="noopener noreferrer">@${esc(d.instagram)}</a>`:""}</p>`;
  else content=`<div class="pw-copy">${esc(d.content||'Add your audience, objective, hook, proof and next step.')}</div>`;
  const href=e.kind==='ad'?d.sourceUrl:e.kind==='research'?d.path:e.kind==='competitor'?`/paid-media/${d.pageId}/meta/ads`:'';
- return `<article class="pw-entry">${thumb}<time datetime="${esc(e.created_at)}">${new Date(e.created_at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}</time><h3>${esc(title)}</h3>${content}<div class="pw-actions">${href?`<a class="pw-button secondary" href="${esc(href)}"${e.kind==='ad'?' target="_blank" rel="noopener noreferrer"':''}>${e.kind==='research'?'Resume research':e.kind==='ad'?'View on Meta ↗':'Research ads'}</a>`:''}${e.kind==='collection'?button('Open collection','open-collection',`data-id="${e.id}"`):''}${button(e.kind==='ad'?'Notes':'Edit','edit-entry',`data-id="${e.id}"`)}${e.kind==='brief'?button('Export','export-brief',`data-id="${e.id}"`):''}${button('Remove','delete-entry',`data-id="${e.id}"`,'danger')}</div></article>`;
+ return `<article class="pw-entry">${thumb}<time datetime="${esc(e.created_at)}">${new Date(e.created_at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}</time><h3>${esc(title)}</h3>${content}<div class="pw-actions">${e.kind==="competitor"?link("Organic Instagram",`/organic-social/${encodeURIComponent(d.pageId)}/instagram`):""}${href?`<a class="pw-button secondary" href="${esc(href)}"${e.kind==='ad'?' target="_blank" rel="noopener noreferrer"':''}>${e.kind==='research'?'Resume research':e.kind==='ad'?'View on Meta ↗':'Research ads'}</a>`:''}${e.kind==='collection'?button('Open collection','open-collection',`data-id="${e.id}"`):''}${button(e.kind==='ad'?'Notes':'Edit','edit-entry',`data-id="${e.id}"`)}${e.kind==='brief'?button('Export','export-brief',`data-id="${e.id}"`):''}${button('Remove','delete-entry',`data-id="${e.id}"`,'danger')}</div></article>`;
 }
 function localAds(){const rows=new Map();for(const key of ['adsnoop-live-preview-saved-v1','research-board-v2'])try{const data=JSON.parse(localStorage.getItem(key)||'[]');for(const ad of Array.isArray(data)?data:[])if(ad&&/^\d{1,30}$/.test(ad.id)&&typeof ad.copy==='string')rows.set(ad.id,ad);}catch{}return [...rows.values()];}
 function render(){
@@ -146,8 +166,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Tab'&&document.body.classLis
 addEventListener('adsnoop:route-changed',sidebar);addEventListener('popstate',sidebar);
 addEventListener('focus',()=>{if(identity&&snapshot&&!busy&&!$('pw-dialog')?.open)void refresh();});
 async function start(){
- readView();sidebar();let cfg;try{cfg=await fetch('/api/auth/config',{cache:'no-store'}).then(r=>r.json());workspaceAvailable=cfg.workspaceEnabled===true;enabled=workspaceAvailable||(portal&&cfg.enabled===true);}catch{}sidebar();context();
- if(!standalone){if(enabled&&auth)await setAuth(auth);return;}if(!enabled){render();return;}
+ readView();sidebar();let cfg;try{cfg=await fetch('/api/auth/config',{cache:'no-store'}).then(r=>r.json());pilot=cfg.workspacePilot===true;workspaceAvailable=cfg.workspaceEnabled===true;enabled=workspaceAvailable||(portal&&cfg.enabled===true);}catch{}sidebar();context();
+ if(!standalone){if((enabled||pilot)&&auth)await setAuth(auth);return;}if(!enabled&&!pilot){render();return;}
  try{if(!cfg.enabled)throw Error();const load=(src,attrs={})=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.crossOrigin='anonymous';for(const [k,v]of Object.entries(attrs))s.setAttribute(k,v);s.onload=resolve;s.onerror=reject;document.head.append(s);});
   if(!window.Clerk){await load(`https://${cfg.frontendApi}/npm/@clerk/ui@1/dist/ui.browser.js`);await load(`https://${cfg.frontendApi}/npm/@clerk/clerk-js@6/dist/clerk.browser.js`,{'data-clerk-publishable-key':cfg.publishableKey});await window.Clerk.load({ui:{ClerkUI:window.__internal_ClerkUICtor}});}
   const update=({user})=>setAuth({userId:user?.id||'',token:()=>window.Clerk.session?.getToken(),signup:()=>window.Clerk.openSignUp({}),signin:()=>window.Clerk.openSignIn({})});window.Clerk.addListener(update);await update({user:window.Clerk.user});

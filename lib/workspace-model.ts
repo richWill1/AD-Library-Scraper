@@ -19,7 +19,9 @@ export function entryData(kind:Kind,v:any):Record<string,unknown>{
  if(kind==='collection')return {name:required(v.name,120),description:text(v.description,2000)};
  if(kind==='competitor'){
   const id=pageId(v.pageId||v.id);if(!id)throw new WorkspaceError(400,'Enter a numeric Meta Page ID.');
-  return {name:required(v.name,200),pageId:id,website:website(v.website),relationship:'user-confirmed'};
+  const instagram=text(v.instagram,100).replace(/^@/,'').toLowerCase();
+  if(instagram&&!/^[a-z0-9_.]{1,30}$/.test(instagram))throw new WorkspaceError(400,'Enter a valid Instagram handle.');
+  return {name:required(v.name,200),pageId:id,...(instagram?{instagram}:{}),website:website(v.website),relationship:'user-confirmed'};
  }
  if(kind==='research'){
   const query=required(v.query,200),id=pageId(v.pageId),area=v.area==='organic-social'?'organic-social':'paid-media';

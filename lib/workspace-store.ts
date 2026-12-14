@@ -2,7 +2,8 @@ import {randomUUID} from 'node:crypto';
 import {Pool,type PoolClient} from 'pg';
 import {WorkspaceError,entryData,projectData,kindOf,uuid,text} from '@/lib/workspace-model';
 
-export const workspaceReady=()=>!!(process.env.WORKSPACE_DATABASE_URL||process.env.META_DATABASE_URL)?.trim()&&process.env.WORKSPACES_ENABLED==='true';
+export const ownerPilot=()=>process.env.WORKSPACES_ENABLED==='owner' && !!process.env.WORKSPACE_DATABASE_URL?.trim();
+export const workspaceReady=()=>ownerPilot()||!!(process.env.WORKSPACE_DATABASE_URL||process.env.META_DATABASE_URL)?.trim()&&process.env.WORKSPACES_ENABLED==='true';
 let pool:Pool|undefined;
 export function workspaceDatabase(){
  if(!workspaceReady())throw new WorkspaceError(503,'Private workspaces are awaiting secure storage activation. Public research is available.','WORKSPACE_UNAVAILABLE');

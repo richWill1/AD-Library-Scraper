@@ -1,7 +1,8 @@
+import {contentStudioOwner} from '@/lib/content-studio-auth';
 import {NextResponse} from 'next/server';
 import {sessionUser,clerkEnabled,sameSiteRequest} from '@/lib/clerk-auth';
 import {WorkspaceError} from '@/lib/workspace-model';
-import {workspaceReady,withWorkspace,workspaceSnapshot,workspaceCommand} from '@/lib/workspace-store';
+import {ownerPilot,workspaceReady,withWorkspace,workspaceSnapshot,workspaceCommand} from '@/lib/workspace-store';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 const headers={'Cache-Control':'private, no-store','Vary':'Authorization','X-Content-Type-Options':'nosniff'};
@@ -10,6 +11,7 @@ async function access(req:Request){
  if(!clerkEnabled())throw new WorkspaceError(503,'Accounts are temporarily unavailable.','AUTH_OFF');
  const user=await sessionUser(req);if(!user)throw new WorkspaceError(401,'Sign in to open your private workspace.','SIGNED_OUT');
  if(!workspaceReady())throw new WorkspaceError(503,'Private workspaces are awaiting secure storage activation. Public research is available.','WORKSPACE_UNAVAILABLE');
+ if(ownerPilot() && await contentStudioOwner(req)!==user)throw new WorkspaceError(403,'Private pilot access required.','OWNER_ONLY');
  const now=Date.now(),rate=rates.get(user);if(rate&&now-rate.at<60000){if(++rate.n>120)throw new WorkspaceError(429,'Please wait a minute and try again.','RATE_LIMITED');}else rates.set(user,{at:now,n:1});
  if(rates.size>5000)for(const [id,r]of rates)if(now-r.at>60000)rates.delete(id);
  return user;
