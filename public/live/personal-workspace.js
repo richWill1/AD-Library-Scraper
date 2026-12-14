@@ -78,14 +78,27 @@ function context(){
  let wrap=$('pw-menu');
  if(!enabled||!identity){wrap?.remove();return;}
  if(!wrap){const acct=$('acct'),host=acct?.parentElement||document.querySelector('.topnav .nav-in');if(!host)return;wrap=document.createElement('div');wrap.id='pw-menu';wrap.className='pw-menu';if(acct)acct.before(wrap);else host.append(wrap);}
- const open=wrap.classList.contains('open'),p=project();
- const chev='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
- wrap.innerHTML=`<button type="button" class="pw-menu-toggle" data-pw-menu aria-label="Workspace menu" aria-haspopup="true" aria-expanded="${open}" aria-controls="pw-menu-panel"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>`+
- `<div class="pw-menu-panel" id="pw-menu-panel" ${open?'':'hidden'}><a class="pw-menu-link" href="${p?'/workspace?project='+encodeURIComponent(projectId):'/workspace'}"><span>Go to ${p?`<b>${esc(p.data.name)}</b> workspace`:'your workspace'}</span>${chev}</a>`+
- (snapshot?.projects.length?`<div class="pw-menu-save"><label for="pw-context-project">Save this research to</label><select id="pw-context-project">${snapshot.projects.map(x=>`<option value="${x.id}"${x.id===projectId?' selected':''}>${esc(x.data.name)}</option>`).join('')}</select><button type="button" class="pw-menu-save-btn" data-pw="save-research">Save research</button></div>`:`<p class="pw-menu-note">Create a brand in your workspace to save research.</p>`)+`</div>`;
+ const open=wrap.classList.contains('open'),switching=wrap.dataset.switching==='1',p=project(),brands=snapshot?.projects||[];
+ const n=p?competitorCount(p.id):0,research=(()=>{try{return window.adsnoopResearchContext?.()||null;}catch{return null;}})();
+ const target=research?.name||research?.query||'';
+ const nav=(name,label,key)=>`<a class="pw-mi" role="menuitem" href="${esc(workspaceUrl(key))}">${icon(name,18)}<span>${esc(label)}</span></a>`;
+ const head=p?`<button type="button" class="pw-mh" data-pw-switch aria-expanded="${switching}"${brands.length>1?'':' disabled'}>${brandMark(p)}<span class="pw-mh-text"><b>${esc(p.data.name)}</b><small>${n} competitor${n===1?'':'s'} tracked</small></span>${brands.length>1?`<span class="pw-mh-swap">${switching?'Done':'Switch'}</span>`:''}</button>`
+  :`<div class="pw-mh"><span class="pw-mh-text"><b>Your workspace</b><small>Add a brand to start tracking</small></span></div>`;
+ const list=switching?`<div class="pw-ml" role="group" aria-label="Choose brand">${brands.map(x=>`<button type="button" class="pw-mi${x.id===projectId?' on':''}" data-pw-pick="${x.id}" aria-pressed="${x.id===projectId}">${brandMark(x,'small')}<span>${esc(x.data.name)}</span>${x.id===projectId?icon('check',16):''}</button>`).join('')}</div>`:'';
+ const save=!p?`<button type="button" class="pw-msave" data-pw="new-project">${icon('plus',17)}<span>Add your first brand</span></button>`
+  :target?`<button type="button" class="pw-msave" data-pw="save-research">${icon('saved',17)}<span>Save “${esc(target)}” research</span></button><p class="pw-mhint">Saves to ${esc(p.data.name)}</p>`
+  :`<p class="pw-mhint pw-mhint-solo">${icon('saved',15)}Search a brand to save your research.</p>`;
+ wrap.innerHTML=`<button type="button" class="pw-menu-toggle" data-pw-menu aria-label="${open?'Close':'Open'} workspace menu" aria-haspopup="menu" aria-expanded="${open}" aria-controls="pw-menu-panel"><span></span><span></span><span></span></button>`+
+ `<div class="pw-menu-panel" id="pw-menu-panel" role="menu">${head}${list}<nav class="pw-mnav" aria-label="Workspace">${nav('home','Workspace home','home')}${nav('feed','Creative feed','feed')}${nav('competitors','Competitors','competitors')}${nav('saved','Saved','saved')}</nav><div class="pw-mfoot">${save}</div></div>`;
 }
-function toggleWorkspaceMenu(force){const wrap=$('pw-menu');if(!wrap)return;const show=force??!wrap.classList.contains('open');wrap.classList.toggle('open',show);wrap.querySelector('#pw-menu-panel').hidden=!show;wrap.querySelector('[data-pw-menu]')?.setAttribute('aria-expanded',String(show));}
-document.addEventListener('click',e=>{if(e.target.closest('[data-pw-menu]')){toggleWorkspaceMenu();return;}if($('pw-menu')?.classList.contains('open')&&(!e.target.closest('#pw-menu-panel')||e.target.closest('a,[data-pw="save-research"]')))toggleWorkspaceMenu(false);});
+function toggleWorkspaceMenu(force,keyboard){const wrap=$('pw-menu');if(!wrap)return;const show=force??!wrap.classList.contains('open');if(show){wrap.dataset.switching='';wrap.classList.add('open');context();if(keyboard)wrap.querySelector('.pw-menu-panel a, .pw-menu-panel button:not([disabled])')?.focus({preventScroll:true});}else{wrap.classList.remove('open');const t=wrap.querySelector('[data-pw-menu]');t?.setAttribute('aria-expanded','false');t?.setAttribute('aria-label','Open workspace menu');}}
+document.addEventListener('click',e=>{
+ if(e.target.closest('[data-pw-menu]')){toggleWorkspaceMenu(undefined,e.detail===0);return;}
+ const wrap=$('pw-menu');if(!wrap?.classList.contains('open'))return;
+ if(e.target.closest('[data-pw-switch]')){wrap.dataset.switching=wrap.dataset.switching==='1'?'':'1';context();wrap.querySelector('[data-pw-switch]')?.focus();return;}
+ const pick=e.target.closest('[data-pw-pick]');if(pick){wrap.dataset.switching='';if(pick.dataset.pwPick!==projectId){selectProject(pick.dataset.pwPick);notify('Switched to '+project()?.data.name+'.');}else context();return;}
+ if(!e.target.closest('#pw-menu-panel')||e.target.closest('a,[data-pw]'))toggleWorkspaceMenu(false);
+});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('pw-menu')?.classList.contains('open')){toggleWorkspaceMenu(false);document.querySelector('[data-pw-menu]')?.focus();}});
 async function request(command){
  const token=await auth?.token();if(!token)throw Error('Sign in again to access your workspace.');
