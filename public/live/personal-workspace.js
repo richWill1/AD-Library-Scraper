@@ -72,11 +72,21 @@ function toggleBrandMenu(force,anchor){
   (menu.querySelector('[data-brand-search]')||menu.querySelector('[aria-checked="true"]'))?.focus();}
 }
 function context(){
- if(standalone)return;let bar=$('pw-context');if(!enabled){bar?.remove();return;}
- if(!bar){bar=document.createElement('div');bar.id='pw-context';bar.className='pw-context';document.querySelector('.topnav')?.after(bar);}
- const back='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
- bar.innerHTML=identity?`<a class="pw-context-back" href="${project()?'/workspace?project='+encodeURIComponent(projectId):'/workspace'}">${back}<span>Back to ${project()?`<b>${esc(project().data.name)}</b> workspace`:'your workspace'}</span></a>${snapshot?.projects.length?`<span class="pw-context-tools"><label class="pw-context-brand"><span class="pw-context-label">Save to</span><select id="pw-context-project" aria-label="Brand to save research to">${snapshot.projects.map(p=>`<option value="${p.id}"${p.id===projectId?' selected':''}>${esc(p.data.name)}</option>`).join('')}</select></label><button class="pw-context-save" data-pw="save-research">Save research</button></span>`:'<span class="pw-context-label">Create a brand in your workspace to save research</span>'}`:`<span>Great ads deserve a second look. Save inspiration and pick up your research on any device.</span><button data-pw="signup">Create your free workspace</button>`;
+ // Signed-in users get a compact workspace menu at the top right of the header.
+ // Signed-out visitors see nothing extra: the header's own Sign in button is enough.
+ if(standalone)return;$('pw-context')?.remove();
+ let wrap=$('pw-menu');
+ if(!enabled||!identity){wrap?.remove();return;}
+ if(!wrap){const acct=$('acct'),host=acct?.parentElement||document.querySelector('.topnav .nav-in');if(!host)return;wrap=document.createElement('div');wrap.id='pw-menu';wrap.className='pw-menu';if(acct)acct.before(wrap);else host.append(wrap);}
+ const open=wrap.classList.contains('open'),p=project();
+ const chev='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+ wrap.innerHTML=`<button type="button" class="pw-menu-toggle" data-pw-menu aria-label="Workspace menu" aria-haspopup="true" aria-expanded="${open}" aria-controls="pw-menu-panel"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>`+
+ `<div class="pw-menu-panel" id="pw-menu-panel" ${open?'':'hidden'}><a class="pw-menu-link" href="${p?'/workspace?project='+encodeURIComponent(projectId):'/workspace'}"><span>Go to ${p?`<b>${esc(p.data.name)}</b> workspace`:'your workspace'}</span>${chev}</a>`+
+ (snapshot?.projects.length?`<div class="pw-menu-save"><label for="pw-context-project">Save this research to</label><select id="pw-context-project">${snapshot.projects.map(x=>`<option value="${x.id}"${x.id===projectId?' selected':''}>${esc(x.data.name)}</option>`).join('')}</select><button type="button" class="pw-menu-save-btn" data-pw="save-research">Save research</button></div>`:`<p class="pw-menu-note">Create a brand in your workspace to save research.</p>`)+`</div>`;
 }
+function toggleWorkspaceMenu(force){const wrap=$('pw-menu');if(!wrap)return;const show=force??!wrap.classList.contains('open');wrap.classList.toggle('open',show);wrap.querySelector('#pw-menu-panel').hidden=!show;wrap.querySelector('[data-pw-menu]')?.setAttribute('aria-expanded',String(show));}
+document.addEventListener('click',e=>{if(e.target.closest('[data-pw-menu]')){toggleWorkspaceMenu();return;}if($('pw-menu')?.classList.contains('open')&&(!e.target.closest('#pw-menu-panel')||e.target.closest('a,[data-pw="save-research"]')))toggleWorkspaceMenu(false);});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('pw-menu')?.classList.contains('open')){toggleWorkspaceMenu(false);document.querySelector('[data-pw-menu]')?.focus();}});
 async function request(command){
  const token=await auth?.token();if(!token)throw Error('Sign in again to access your workspace.');
  const r=await fetch('/api/workspace',{method:command?'POST':'GET',headers:{Authorization:'Bearer '+token,...(command?{'Content-Type':'application/json'}:{})},body:command?JSON.stringify(command):undefined,cache:'no-store',signal:AbortSignal.timeout(20000)});const data=await r.json();if(!r.ok){const e=Error(data.error||'Your changes could not be saved.');e.code=data.code;throw e;}return data;
