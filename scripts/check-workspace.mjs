@@ -62,6 +62,16 @@ try{
  await send(alice,{action:'entry.delete',id:ad,revision:1},409);
  for(const [kind,data]of [['research',{name:'Christmas research',query:'offers',pageId:'123456',path:'https://evil.example',coverage:'EU_UK'}],['brief',{name:'Creative direction',content:'Audience: families\nHook: better design'}],['competitor',{name:'Rival',pageId:'123456',website:'https://rival.example'}]])await send(alice,{action:'entry.create',projectId:p,kind,data});
  a=(await get(alice)).data;assert.match(a.entries.find(e=>e.kind==='research').data.path,/^\/paid-media\/123456\/meta\/ads/);assert.ok(!JSON.stringify(a).includes('evil.example'));assert.ok(!JSON.stringify((await get(bob)).data).includes('Private insight'));
+ // Instagram-only competitors, competitor groups and saved organic posts.
+ const igOnly=await send(alice,{action:'entry.create',projectId:p,kind:'competitor',data:{name:'Organic rival',instagram:'@Organic.Rival',group:'direct'}});
+ a=igOnly;const igc=a.entries.find(e=>e.id===igOnly.result.id);assert.equal(igc.data.pageId,'');assert.equal(igc.data.instagram,'organic.rival');assert.equal(igc.data.group,'direct');
+ assert.equal((await send(alice,{action:'entry.create',projectId:p,kind:'competitor',data:{name:'Organic rival again',instagram:'organic.rival'}})).result.id,igOnly.result.id);
+ await send(alice,{action:'entry.create',projectId:p,kind:'competitor',data:{name:'No sources'}},400);
+ a=await send(alice,{action:'entry.update',id:igc.id,revision:igc.revision,data:{...igc.data,pageId:'987654',group:'unknown'}});assert.equal(a.entries.find(e=>e.id===igc.id).data.pageId,'987654');assert.ok(!('group' in a.entries.find(e=>e.id===igc.id).data));
+ const post=await send(alice,{action:'entry.create',projectId:p,kind:'ad',data:{platform:'instagram',id:'123456789',sourceUrl:'https://www.instagram.com/reel/AbC_12-x/',handle:'@Rival',copy:'Caption',likes:10,comments:-1,thumbnail:'https://evil.example/x.jpg'}});
+ a=post;const saved=a.entries.find(e=>e.id===post.result.id);assert.notEqual(saved.id,ad);assert.equal(saved.data.platform,'instagram');assert.equal(saved.data.handle,'rival');assert.equal(saved.data.comments,null);assert.equal(saved.data.thumbnail,'');
+ await send(alice,{action:'entry.create',projectId:p,kind:'ad',data:{platform:'instagram',id:'5',sourceUrl:'https://evil.example/p/abc/'}},400);
+ await send(alice,{action:'entry.update',id:saved.id,revision:saved.revision,data:{...saved.data,platform:'meta'}},400);
  const imported=await send(alice,{action:'import',projectId:p,importKey:'browser-test-001',ads:[{id:'111',copy:'Imported'}]});assert.equal(imported.result.imported,1);
  assert.equal((await send(alice,{action:'import',projectId:p,importKey:'browser-test-001',ads:[{id:'111',copy:'Imported'}]})).result.imported,0);
  await send(alice,{action:'import',projectId:p,importKey:'browser-test-002',ads:[{id:'222',copy:'Should roll back'},{id:'invalid'}]},400);

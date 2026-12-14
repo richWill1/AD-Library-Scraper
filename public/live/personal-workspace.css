@@ -91,3 +91,68 @@ body:not(.pw-shell) #pw-notice{left:22px}
 .wp-calendar-grid button[aria-current] { outline: 2px solid var(--pw-blue); }
 .wp-calendar-grid .wp-calendar-has-posts { background: #edf5ff; }
 .wp-calendar-grid small { display: block; color: var(--pw-blue); }
+
+/* ── Workspace shell v2: brand switcher, grouped navigation, phone tab bar ── */
+body.pw-shell{--pw-side:248px}
+body.pw-shell.pw-narrow{--pw-side:72px}
+.pw-shell .pw-sidebar{background:#f6f7fb;padding:18px 12px 24px;gap:2px}
+.pw-shell .pw-brand{margin:0 6px 14px;min-height:34px}
+.pw-shell .pw-brand a{display:flex;align-items:center}
+.pw-shell .pw-brand .pw-wordmark{width:118px}
+.pw-shell .pw-brand .pw-eyes{display:none;width:34px}
+.pw-shell.pw-narrow .pw-brand .pw-eyes{display:block}
+.pw-shell.pw-narrow .pw-brand{flex-direction:column;gap:12px}
+.pw-shell.pw-narrow .pw-brand button{margin:0}
+.pw-icon-button{display:inline-grid;place-items:center;width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:#59647a;cursor:pointer}
+.pw-icon-button:hover{background:#e7ebf5;color:#111b3d}
+.pw-shell .pw-sidebar nav a,.pw-shell .pw-sidebar nav button{min-height:38px;padding:8px 10px;border-radius:8px;gap:11px;font-size:14px;color:#2b3554}
+.pw-shell .pw-sidebar nav a .pw-icon{color:#6b7591;flex:none}
+.pw-shell .pw-sidebar nav a:hover{background:#eceff7}
+.pw-shell .pw-sidebar nav a[aria-current=page]{background:#fff;color:#111b3d;font-weight:650;box-shadow:0 1px 2px #111b3d14,0 0 0 1px #e3e7f0}
+.pw-shell .pw-sidebar nav a[aria-current=page] .pw-icon{color:#0066cc}
+.pw-shell .pw-section-label{margin:20px 10px 6px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#7a839a;font-weight:600}
+.pw-switch{margin:0 0 12px}
+.pw-brand-button{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border:1px solid #e1e6ef;border-radius:12px;background:#fff;color:#111b3d;font:inherit;text-align:left;cursor:pointer;box-shadow:0 1px 2px #111b3d0d;min-height:52px}
+.pw-brand-button:hover{border-color:#c9d3e5}
+.pw-brand-button .pw-brand-text{display:grid;min-width:0;flex:1;line-height:1.25}
+.pw-brand-button b{font-size:14px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pw-brand-button small{font-size:12px;color:#59647a}
+.pw-brand-button>.pw-icon{color:#7a839a;flex:none}
+.pw-mark{display:inline-grid;place-items:center;flex:none;width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,#111b3d,#28407a);color:#fff;font-size:12px;font-weight:700;letter-spacing:.02em;overflow:hidden}
+.pw-mark.small{width:28px;height:28px;border-radius:8px;font-size:11px}
+.pw-mark img{width:100%;height:100%;object-fit:cover;background:#fff}
+.pw-narrow .pw-brand-button{padding:8px;justify-content:center;min-height:48px}
+.pw-narrow .pw-brand-button .pw-brand-text,.pw-narrow .pw-brand-button>.pw-icon{display:none}
+.pw-brand-menu{position:fixed;z-index:300;background:#fff;border:1px solid #e1e6ef;border-radius:14px;box-shadow:0 18px 50px #111b3d26;padding:6px;max-height:min(480px,80dvh);overflow:auto;color:#111b3d;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",sans-serif}
+.pw-brand-menu[hidden]{display:none}
+.pw-brand-menu button,.pw-brand-menu a{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border:0;border-radius:9px;background:none;color:inherit;font:inherit;text-align:left;text-decoration:none;cursor:pointer;min-height:44px}
+.pw-brand-menu button:hover,.pw-brand-menu a:hover,.pw-brand-menu button:focus-visible{background:#f1f4fa;outline:none}
+.pw-brand-menu [aria-checked=true]{background:#f1f5fd}
+.pw-brand-menu [aria-checked=true] .pw-icon{color:#0066cc;margin-left:auto}
+.pw-brand-menu span{display:grid;min-width:0}
+.pw-brand-menu small{color:#59647a;font-size:12px}
+.pw-brand-search{width:100%;margin:2px 0 6px;padding:9px 11px;border:1px solid #d9dfeb;border-radius:9px;font:inherit}
+.pw-brand-actions{border-top:1px solid #edf0f6;margin-top:6px;padding-top:6px}
+.pw-brand-actions a{color:#59647a}
+.pw-brand-menu.sheet{left:0!important;right:0;bottom:0;top:auto!important;width:auto!important;border-radius:18px 18px 0 0;padding:10px 10px calc(14px + env(safe-area-inset-bottom));max-height:75dvh}
+.pw-brand-menu.sheet::before{content:"";display:block;width:36px;height:4px;border-radius:2px;background:#d5dbe7;margin:2px auto 10px}
+.pw-tabbar,#pw-mobile-brand{display:none}
+.pw-top{min-height:60px;padding:12px 32px}
+.pw-top>span{display:none}
+.pw-shell .pw-top{justify-content:flex-end}
+@media(max-width:900px){
+ body.pw-shell.pw-has-tabbar .pw-mobile-toggle{display:none}
+ .pw-shell .pw-top{position:sticky;top:0;z-index:110;justify-content:space-between;padding:calc(8px + env(safe-area-inset-top)) 14px 8px;min-height:56px;background:#fffffff2;backdrop-filter:saturate(1.4) blur(12px)}
+ .pw-shell .pw-public-brand{display:none}
+ #pw-mobile-brand{display:block;min-width:0;flex:1}
+ .pw-brand-button.compact{border:0;box-shadow:none;background:none;padding:4px 6px 4px 0;min-height:44px;width:auto;max-width:100%}
+ .pw-brand-button.compact small{display:none}
+ .pw-brand-button.compact b{font-size:16px}
+ .pw-has-tabbar .pw-main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+ .pw-tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:130;background:#fffffff5;backdrop-filter:saturate(1.4) blur(14px);border-top:1px solid #e1e6ef;padding:4px 4px env(safe-area-inset-bottom)}
+ .pw-tabbar a,.pw-tabbar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;border:0;background:none;color:#6b7591;font:500 11px/1.1 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",sans-serif;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+ .pw-tabbar [aria-current=page]{color:#0066cc}
+ .pw-has-tabbar #pw-notice,.pw-has-tabbar #bi-toast{bottom:calc(72px + env(safe-area-inset-bottom))}
+ .pw-shell .pw-sidebar{width:min(300px,86vw);padding-top:calc(18px + env(safe-area-inset-top))}
+ .pw-shell .pw-sidebar .pw-switch{display:none}
+}
