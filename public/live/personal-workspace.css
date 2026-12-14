@@ -156,3 +156,17 @@ body.pw-shell.pw-narrow{--pw-side:72px}
  .pw-shell .pw-sidebar{width:min(300px,86vw);padding-top:calc(18px + env(safe-area-inset-top))}
  .pw-shell .pw-sidebar .pw-switch{display:none}
 }
+
+/* Research context bar on public pages */
+.pw-context{padding:8px max(16px,calc((100% - 1200px)/2));min-height:52px;background:#fff;border-bottom:1px solid #e3e8f2;box-shadow:0 1px 0 #111b3d08;color:#111b3d;font-size:13px}
+.pw-context-back{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px 0 8px;margin-left:-8px;border-radius:9px;color:#111b3d;text-decoration:none;font-weight:500}
+.pw-context-back:hover{background:#f1f4fa}
+.pw-context-back b{font-weight:650}
+.pw-context-back svg{flex:none;color:#0066cc}
+.pw-context-tools{display:flex;align-items:center;gap:8px;margin-left:auto}
+.pw-context-brand{display:inline-flex;align-items:center;gap:8px;margin:0}
+.pw-context-label{color:#68738d;font-size:12px}
+.pw-context .pw-context-brand select{max-width:220px;height:36px;padding:0 28px 0 10px;border:1px solid #d6ddea;border-radius:9px;background:#fff;color:#111b3d;font:inherit;font-weight:500}
+.pw-context button.pw-context-save{height:36px;padding:0 14px;border:0;border-radius:9px;background:#111b3d;color:#fff;font-weight:600}
+.pw-context button.pw-context-save:hover{background:#253d70}
+@media(max-width:640px){.pw-context{padding:6px 12px;gap:6px}.pw-context-tools{width:100%;margin-left:0}.pw-context-brand{flex:1;min-width:0}.pw-context-brand .pw-context-label{display:none}.pw-context .pw-context-brand select{width:100%;max-width:none}}
